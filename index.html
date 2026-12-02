@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f0f1a">
+<title>Счётчики — учёт</title>
+<style>
+:root{
+  --bg:#0f0f1a; --card:#1a1a2e; --card2:#22223a;
+  --accent:#4cc9f0; --accent2:#7209b7;
+  --text:#e8e8e8; --muted:#a0a0b0;
+  --green:#2ecc71; --red:#e74c3c;
+  --border:#2a2a40;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  padding:12px 12px 90px;line-height:1.4;font-size:15px;
+}
+h1{font-size:1.15rem;color:var(--accent);text-align:center;margin:6px 0 12px}
+h2{font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 3px 14px rgba(0,0,0,.3)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:none}
+.row .label{color:var(--muted);font-size:.9rem}
+.row .value{font-weight:600}
+.row.total{border-top:2px solid var(--accent);margin-top:6px;padding-top:10px;border-bottom:none}
+.row.total .label,.row.total .value{font-size:1.05rem;color:var(--green)}
+input,select,button,textarea{font-family:inherit;font-size:1rem}
+input,select,textarea{
+  width:100%;padding:11px 12px;border:2px solid var(--border);
+  border-radius:10px;background:#12121f;color:var(--text);outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+button{
+  border:none;border-radius:10px;padding:12px;font-weight:600;
+  background:var(--card2);color:var(--text);cursor:pointer;
+  transition:transform .1s,opacity .1s;
+}
+button:active{transform:scale(.98);opacity:.9}
+.btn-main{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;width:100%;margin-top:10px}
+.btn-danger{background:#5a1f1f;color:#ffb3b3;width:100%;margin-top:10px}
+.btn-small{padding:7px 10px;font-size:.85rem}
+.tabs{
+  position:fixed;bottom:0;left:0;right:0;display:flex;
+  background:var(--card);border-top:1px solid var(--border);z-index:1000;
+}
+.tabs button{
+  flex:1;border-radius:0;background:transparent;color:var(--muted);
+  padding:12px 4px;font-size:.78rem;font-weight:600;
+}
+.tabs button.active{color:var(--accent);border-top:3px solid var(--accent)}
+.tab-page{display:none}
+.tab-page.active{display:block}
+.month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.month-nav button{width:46px;padding:10px 0;font-size:1.2rem}
+.month-title{font-size:1.05rem;font-weight:700;text-align:center;flex:1}
+.item{background:var(--card2);border-radius:10px;padding:12px;margin-bottom:8px}
+.item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.item-name{font-weight:600;font-size:1rem}
+.item-meta{font-size:.8rem;color:var(--muted);margin-top:3px}
+.item-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:16px 0;font-size:.9rem}
+.hint{font-size:.78rem;color:var(--muted);margin-top:6px}
+.inline-2{display:flex;gap:8px}
+.inline-2 > *{flex:1}
+.input-group{display:flex; gap:8px; align-items:center; margin-top:8px;}
+.input-group input{flex:1;}
+.input-group button{width:auto; padding: 10px 15px;}
+</style>
+</head>
+<body>
+
+<h1>💧 Счётчики</h1>
+
+<!-- ================= ПОКАЗАНИЯ ================= -->
+<div class="tab-page active" id="page-month">
+  <div class="card">
+    <div class="month-nav">
+      <button onclick="shiftMonth(-1)">←</button>
+      <div class="month-title" id="monthTitle">—</div>
+      <button onclick="shiftMonth(1)">→</button>
+    </div>
+    <button class="btn-small" style="width:100%" onclick="goCurrentMonth()">Текущий месяц</button>
+  </div>
+
+  <div class="card">
+    <h2>Показания за месяц</h2>
+    <div id="metersReadingList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Итоги месяца</h2>
+    <div class="row"><span class="label">Всего к оплате</span><span class="value" id="sumCost">0.00 €</span></div>
+  </div>
+</div>
+
+<!-- ================= СЧЕТЧИКИ ================= -->
+<div class="tab-page" id="page-meters">
+  <div class="card" id="meterFormCard">
+    <h2 id="meterFormTitle">Добавить счётчик</h2>
+    <label>Название</label>
+    <input id="mName" placeholder="Холодная вода">
+    <label>Единица измерения</label>
+    <input id="mUnit" placeholder="м³" value="м³">
+    <label>Начальное показание</label>
+    <input id="mStart" type="number" step="0.01" min="0" placeholder="100">
+    <label>Тариф (€ за единицу, необязательно)</label>
+    <input id="mTariff" type="number" step="0.0001" min="0" placeholder="1.50">
+    <button class="btn-main" id="saveMeterBtn" onclick="addMeter()">Сохранить счётчик</button>
+    <button class="btn-small" id="cancelMeterBtn" style="display:none;width:100%;margin-top:8px" onclick="cancelMeterEdit()">Отмена</button>
+    <div class="hint">Если не хотите считать деньги, оставьте поле «Тариф» пустым.</div>
+  </div>
+
+  <div class="card">
+    <h2>Мои счётчики</h2>
+    <div id="metersList"></div>
+  </div>
+</div>
+
+<!-- ================= ИСТОРИЯ ================= -->
+<div class="tab-page" id="page-history">
+  <div class="card">
+    <h2>История по месяцам</h2>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- ================= ДАННЫЕ ================= -->
+<div class="tab-page" id="page-data">
+  <div class="card">
+    <h2>Экспорт и импорт</h2>
+    <button class="btn-main" onclick="exportData()">📥 Экспорт в файл</button>
+    <label style="margin-top:14px">Импорт из файла</label>
+    <input type="file" id="importFile" accept="application/json">
+    <button class="btn-main" onclick="importData()">📤 Импортировать</button>
+  </div>
+  <div class="card">
+    <h2>Опасная зона</h2>
+    <button class="btn-danger" onclick="clearAll()">🗑 Очистить все данные</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="active" data-tab="month" onclick="switchTab('month')">Показания</button>
+  <button data-tab="meters" onclick="switchTab('meters')">Счётчики</button>
+  <button data-tab="history" onclick="switchTab('history')">История</button>
+  <button data-tab="data" onclick="switchTab('data')">Данные</button>
+</div>
+
+<script>
+const STORAGE_KEY = 'meters_app_v1';
+const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+// state = {
+//   meters: [ {id, name, unit, start, tariff} ],
+//   records: { "2026-12": { "meterId": reading_number } }
+// }
+let state = { meters: [], records: {} };
+let currentMonth = null;
+let editingMeterId = null;
+
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      state.meters = Array.isArray(parsed.meters) ? parsed.meters : [];
+      state.records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
+    }
+  }catch(e){ console.error(e); }
+}
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function fmt(num){ return (Number(num)||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €'; }
+function pad(n){ return String(n).padStart(2,'0'); }
+function monthKey(y, m){ return y + '-' + pad(m); }
+function parseMonthKey(k){ const [y,m] = k.split('-').map(Number); return {year:y, month:m}; }
+function currentMonthKey(){ const d = new Date(); return monthKey(d.getFullYear(), d.getMonth()+1); }
+function monthTitle(k){ const {year,month} = parseMonthKey(k); return MONTH_NAMES[month-1] + ' ' + year; }
+function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+
+function getPreviousReading(meterId, currentMonthKeyStr) {
+  const months = Object.keys(state.records).sort().reverse(); // ['2026-12', '2026-11', ...]
+  for (let m of months) {
+    if (m < currentMonthKeyStr && state.records[m][meterId] !== undefined) {
+      return Number(state.records[m][meterId]);
+    }
+  }
+  // Если в прошлых месяцах нет, берем начальное показание счетчика
+  const meter = state.meters.find(x => x.id === meterId);
+  return meter ? Number(meter.start) : 0;
+}
+
+// --- Счетчики ---
+function addMeter(){
+  const name = document.getElementById('mName').value.trim();
+  const unit = document.getElementById('mUnit').value.trim() || 'ед.';
+  const start = parseFloat(document.getElementById('mStart').value);
+  const tariff = parseFloat(document.getElementById('mTariff').value);
+
+  if(!name) return alert('Введите название');
+  if(!Number.isFinite(start)) return alert('Введите начальное показание');
+
+  if(editingMeterId){
+    const m = state.meters.find(x => x.id === editingMeterId);
+    if(m) Object.assign(m, {name, unit, start, tariff: Number.isFinite(tariff) ? tariff : null});
+    editingMeterId = null; cancelMeterEdit();
+  } else {
+    state.meters.push({id: uid(), name, unit, start, tariff: Number.isFinite(tariff) ? tariff : null});
+    document.getElementById('mName').value = ''; document.getElementById('mStart').value = ''; document.getElementById('mTariff').value = '';
+  }
+  saveState(); renderMeters(); renderMonth();
+}
+
+function editMeter(id){
+  const m = state.meters.find(x => x.id === id);
+  if(!m) return;
+  editingMeterId = id;
+  document.getElementById('mName').value = m.name;
+  document.getElementById('mUnit').value = m.unit;
+  document.getElementById('mStart').value = m.start;
+  document.getElementById('mTariff').value = m.tariff || '';
+  document.getElementById('meterFormTitle').textContent = 'Редактирование счётчика';
+  document.getElementById('saveMeterBtn').textContent = 'Обновить счётчик';
+  document.getElementById('cancelMeterBtn').style.display = 'block';
+  document.getElementById('meterFormCard').scrollIntoView({behavior:'smooth'});
+}
+
+function cancelMeterEdit(){
+  editingMeterId = null;
+  document.getElementById('mName').value = ''; document.getElementById('mUnit').value = 'м³'; document.getElementById('mStart').value = ''; document.getElementById('mTariff').value = '';
+  document.getElementById('meterFormTitle').textContent = 'Добавить счётчик';
+  document.getElementById('saveMeterBtn').textContent = 'Сохранить счётчик';
+  document.getElementById('cancelMeterBtn').style.display = 'none';
+}
+
+function deleteMeter(id){
+  if(!confirm('Удалить счётчик? Все его показания в истории будут скрыты.')) return;
+  state.meters = state.meters.filter(m => m.id !== id);
+  // Данные в records оставляем, чтобы не ломать историю (на случай если вернут)
+  saveState(); renderMeters(); renderMonth();
+}
+
+function renderMeters(){
+  const box = document.getElementById('metersList');
+  box.innerHTML = state.meters.length ? '' : '<div class="empty">Счётчиков пока нет</div>';
+  state.meters.forEach(m => {
+    const tariffText = m.tariff ? ` • Тариф: ${m.tariff} €/${m.unit}` : '';
+    box.innerHTML += `
+      <div class="item">
+        <div class="item-head">
+          <div>
+            <div class="item-name">${escapeHtml(m.name)}</div>
+            <div class="item-meta">Начальное: ${m.start} ${m.unit}${tariffText}</div>
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn-small" onclick="editMeter('${m.id}')">Редактировать</button>
+          <button class="btn-small" onclick="deleteMeter('${m.id}')">Удалить</button>
+        </div>
+      </div>`;
+  });
+}
+
+// --- Показания месяца ---
+function renderMonth(){
+  document.getElementById('monthTitle').textContent = monthTitle(currentMonth);
+  
+  if(!state.records[currentMonth]) state.records[currentMonth] = {};
+  const currentRecord = state.records[currentMonth];
+
+  const box = document.getElementById('metersReadingList');
+  box.innerHTML = state.meters.length ? '' : '<div class="empty">Сначала добавьте счётчик на вкладке «Счётчики»</div>';
+
+  let totalCost = 0;
+
+  state.meters.forEach(m => {
+    const currentVal = currentRecord[m.id] !== undefined ? currentRecord[m.id] : '';
+    const prevVal = getPreviousReading(m.id, currentMonth);
+    
+    let consumption = 0;
+    let cost = 0;
+    let detailsHtml = '';
+
+    if (currentVal !== '') {
+      consumption = Number(currentVal) - prevVal;
+      if (consumption < 0) consumption = 0; // защита от дурака
+
+      if (m.tariff) {
+        cost = consumption * m.tariff;
+        totalCost += cost;
+      }
+
+      detailsHtml = `
+        <div class="item-meta" style="margin-top:6px; color:var(--accent)">
+          Предыдущее: ${prevVal} • Расход: <b>${consumption.toFixed(2)} ${m.unit}</b><br>
+          ${m.tariff ? `К оплате: <b>${fmt(cost)}</b>` : ''}
+        </div>
+      `;
+    } else {
+      detailsHtml = `
+        <div class="item-meta" style="margin-top:6px;">
+          Предыдущее: ${prevVal} ${m.unit}
+        </div>
+      `;
+    }
+
+    box.innerHTML += `
+      <div class="item">
+        <div class="item-name">${escapeHtml(m.name)}</div>
+        <div class="input-group">
+          <input type="number" step="0.01" placeholder="Текущее показание" value="${currentVal}" onchange="updateReading('${m.id}', this.value)">
+          <span style="color:var(--muted); font-size:0.9rem">${m.unit}</span>
+        </div>
+        ${detailsHtml}
+      </div>`;
+  });
+
+  document.getElementById('sumCost').textContent = fmt(totalCost);
+}
+
+function updateReading(meterId, val) {
+  if(!state.records[currentMonth]) state.records[currentMonth] = {};
+  
+  if (val === '') {
+    delete state.records[currentMonth][meterId];
+  } else {
+    state.records[currentMonth][meterId] = parseFloat(val);
+  }
+  saveState();
+  renderMonth(); // Пересчитываем расход и суммы
+}
+
+// --- История ---
+function renderHistory(){
+  const box = document.getElementById('historyList');
+  box.innerHTML = '';
+
+  // Берем все месяцы, где есть хоть какие-то записи + последние 12 месяцев
+  const keys = new Set(Object.keys(state.records));
+  const now = new Date();
+  for(let i=0; i<12; i++){ 
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1); 
+    keys.add(monthKey(d.getFullYear(), d.getMonth()+1)); 
+  }
+  
+  const sorted = Array.from(keys).sort().reverse();
+  let hasAny = false;
+
+  sorted.forEach(key => {
+    const rec = state.records[key];
+    if(!rec || Object.keys(rec).length === 0) return;
+    
+    hasAny = true;
+    let monthTotalCost = 0;
+    
+    state.meters.forEach(m => {
+      if (rec[m.id] !== undefined && m.tariff) {
+        const prev = getPreviousReading(m.id, key);
+        let cons = Number(rec[m.id]) - prev;
+        if (cons > 0) monthTotalCost += cons * m.tariff;
+      }
+    });
+
+    box.innerHTML += `
+      <div class="item" style="cursor:pointer" onclick="currentMonth='${key}'; switchTab('month');">
+        <div class="item-head">
+          <div>
+            <div class="item-name">${monthTitle(key)}</div>
+            <div class="item-meta">Внесено показаний: ${Object.keys(rec).length}</div>
+          </div>
+          <div class="item-sum" style="color:var(--accent)">${monthTotalCost > 0 ? fmt(monthTotalCost) : ''}</div>
+        </div>
+      </div>`;
+  });
+
+  if(!hasAny) box.innerHTML = '<div class="empty">Данных пока нет</div>';
+}
+
+// --- Навигация и прочее ---
+function switchTab(name){
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector('.tabs button[data-tab="' + name + '"]').classList.add('active');
+  if(name === 'month') renderMonth();
+  if(name === 'meters') renderMeters();
+  if(name === 'history') renderHistory();
+}
+function shiftMonth(delta){
+  if(editingMeterId) cancelMeterEdit();
+  const {year, month} = parseMonthKey(currentMonth);
+  const d = new Date(year, month - 1 + delta, 1);
+  currentMonth = monthKey(d.getFullYear(), d.getMonth()+1);
+  renderMonth();
+}
+function goCurrentMonth(){
+  if(editingMeterId) cancelMeterEdit();
+  currentMonth = currentMonthKey();
+  renderMonth();
+}
+
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'meters-' + todayISO() + '.json'; a.click();
+}
+function importData(){
+  const file = document.getElementById('importFile').files[0];
+  if(!file) return;
+  if(!confirm('Импорт заменит все данные. Продолжить?')) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const p = JSON.parse(e.target.result);
+      state.meters = p.meters || []; state.records = p.records || {};
+      saveState(); renderMeters(); renderMonth(); renderHistory();
+      alert('Импорт успешен'); document.getElementById('importFile').value = '';
+    } catch(err) { alert('Ошибка файла'); }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+function clearAll(){
+  if(confirm('Удалить ВСЕ данные?')) {
+    state = { meters: [], records: {} };
+    saveState(); renderMeters(); renderMonth(); renderHistory();
+  }
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadState();
+  currentMonth = currentMonthKey();
+  renderMonth();
+  switchTab('month');
+});
+</script>
+</body>
+</html>
