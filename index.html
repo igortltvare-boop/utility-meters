@@ -66,13 +66,6 @@ button:active{transform:scale(.98);opacity:.9}
 .item-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .empty{color:var(--muted);text-align:center;padding:16px 0;font-size:.9rem}
 .hint{font-size:.78rem;color:var(--muted);margin-top:6px}
-.inline-2{display:flex;gap:8px}
-.inline-2 > *{flex:1}
-.input-group{display:flex; gap:8px; align-items:center; margin-top:8px;}
-.input-group input{flex:1;}
-.input-group span{font-size:0.9rem; color:var(--muted); white-space:nowrap;}
-
-/* Стили для разных типов полей */
 .field-row { display:flex; gap:8px; margin-top:8px; }
 .field-box { flex:1; }
 .field-box label { margin-top:0; font-size:0.75rem; }
@@ -111,7 +104,7 @@ button:active{transform:scale(.98);opacity:.9}
     <h2>Параметры квартиры</h2>
     <label>Общая площадь (м²)</label>
     <input id="areaInput" type="number" step="0.01" placeholder="60.4" onchange="saveArea(this.value)">
-    <div class="hint">Нужна для расчета отопления, мусора и обслуживания дома по тарифу за м².</div>
+    <div class="hint">Нужна для расчета отопления, мусора и обслуживания дома.</div>
   </div>
 
   <div class="card" id="meterFormCard">
@@ -120,9 +113,9 @@ button:active{transform:scale(.98);opacity:.9}
     <input id="mName" placeholder="Вода холодная / Отопление">
     
     <label>Тип расчёта</label>
-    <select id="mType">
+    <select id="mType" onchange="toggleTypeFields(this.value)">
       <option value="cumulative">По счётчику (накопительный)</option>
-      <option value="area">По площади (тариф за м²)</option>
+      <option value="area">По площади (энергия на м²)</option>
     </select>
 
     <div id="cumulativeFields">
@@ -173,23 +166,23 @@ button:active{transform:scale(.98);opacity:.9}
 </div>
 
 <script>
-const STORAGE_KEY = 'meters_app_v2';
-const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+var STORAGE_KEY = 'meters_app_v3';
+var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
-let state = { 
+var state = { 
   area: 60.4, 
   meters: [], 
   records: {} 
 };
-let currentMonth = null;
-let editingMeterId = null;
+var currentMonth = null;
+var editingMeterId = null;
 
 function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function loadState(){
   try{
-    const raw = localStorage.getItem(STORAGE_KEY);
+    var raw = localStorage.getItem(STORAGE_KEY);
     if(raw){
-      const parsed = JSON.parse(raw);
+      var parsed = JSON.parse(raw);
       state.area = parsed.area || 60.4;
       state.meters = Array.isArray(parsed.meters) ? parsed.meters : [];
       state.records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
@@ -201,17 +194,17 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 function fmt(num){ return (Number(num)||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €'; }
 function pad(n){ return String(n).padStart(2,'0'); }
 function monthKey(y, m){ return y + '-' + pad(m); }
-function parseMonthKey(k){ const [y,m] = k.split('-').map(Number); return {year:y, month:m}; }
-function currentMonthKey(){ const d = new Date(); return monthKey(d.getFullYear(), d.getMonth()+1); }
-function monthTitle(k){ const {year,month} = parseMonthKey(k); return MONTH_NAMES[month-1] + ' ' + year; }
-function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+function parseMonthKey(k){ var p = k.split('-'); return {year:Number(p[0]), month:Number(p[1])}; }
+function currentMonthKey(){ var d = new Date(); return monthKey(d.getFullYear(), d.getMonth()+1); }
+function monthTitle(k){ var m = parseMonthKey(k); return MONTH_NAMES[m.month-1] + ' ' + m.year; }
+function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
 
-document.getElementById('mType').addEventListener('change', function() {
-  document.getElementById('cumulativeFields').style.display = this.value === 'cumulative' ? 'block' : 'none';
-});
+function toggleTypeFields(val) {
+  document.getElementById('cumulativeFields').style.display = val === 'cumulative' ? 'block' : 'none';
+}
 
 function saveArea(val) {
-  const num = parseFloat(val);
+  var num = parseFloat(val);
   if (Number.isFinite(num) && num > 0) {
     state.area = num;
     saveState();
@@ -220,26 +213,26 @@ function saveArea(val) {
 }
 
 function addMeter(){
-  const name = document.getElementById('mName').value.trim();
-  const type = document.getElementById('mType').value;
-  const unit = document.getElementById('mUnit').value.trim() || 'ед.';
-  const start = parseFloat(document.getElementById('mStart').value) || 0;
+  var name = document.getElementById('mName').value.trim();
+  var type = document.getElementById('mType').value;
+  var unit = document.getElementById('mUnit').value.trim() || 'ед.';
+  var start = parseFloat(document.getElementById('mStart').value) || 0;
 
   if(!name) return alert('Введите название');
 
   if(editingMeterId){
-    const m = state.meters.find(x => x.id === editingMeterId);
-    if(m) Object.assign(m, {name, type, unit, start});
+    var m = state.meters.find(function(x){ return x.id === editingMeterId; });
+    if(m) { m.name = name; m.type = type; m.unit = unit; m.start = start; }
     editingMeterId = null; cancelMeterEdit();
   } else {
-    state.meters.push({id: uid(), name, type, unit, start});
+    state.meters.push({id: uid(), name: name, type: type, unit: unit, start: start});
     document.getElementById('mName').value = ''; document.getElementById('mStart').value = '';
   }
   saveState(); renderMeters(); renderMonth();
 }
 
 function editMeter(id){
-  const m = state.meters.find(x => x.id === id);
+  var m = state.meters.find(function(x){ return x.id === id; });
   if(!m) return;
   editingMeterId = id;
   document.getElementById('mName').value = m.name;
@@ -247,7 +240,7 @@ function editMeter(id){
   document.getElementById('mUnit').value = m.unit;
   document.getElementById('mStart').value = m.start;
   
-  document.getElementById('cumulativeFields').style.display = m.type === 'cumulative' ? 'block' : 'none';
+  toggleTypeFields(m.type);
   
   document.getElementById('meterFormTitle').textContent = 'Редактирование';
   document.getElementById('saveMeterBtn').textContent = 'Обновить';
@@ -263,45 +256,47 @@ function cancelMeterEdit(){
   document.getElementById('meterFormTitle').textContent = 'Добавить статью расходов';
   document.getElementById('saveMeterBtn').textContent = 'Сохранить';
   document.getElementById('cancelMeterBtn').style.display = 'none';
+  toggleTypeFields('cumulative');
 }
 
 function deleteMeter(id){
-  if(!confirm('Удалить статью расходов? Данные в истории останутся.')) return;
-  state.meters = state.meters.filter(m => m.id !== id);
+  if(!confirm('Удалить статью расходов?')) return;
+  state.meters = state.meters.filter(function(m){ return m.id !== id; });
   saveState(); renderMeters(); renderMonth();
 }
 
 function renderMeters(){
   document.getElementById('areaInput').value = state.area;
   
-  const box = document.getElementById('metersList');
+  var box = document.getElementById('metersList');
   box.innerHTML = state.meters.length ? '' : '<div class="empty">Список пуст</div>';
-  state.meters.forEach(m => {
-    const typeText = m.type === 'cumulative' ? `Счётчик • Начало: ${m.start} ${m.unit}` : `По площади • м²`;
-    box.innerHTML += `
-      <div class="item">
-        <div class="item-head">
-          <div>
-            <div class="item-name">${escapeHtml(m.name)}</div>
-            <div class="item-meta">${typeText}</div>
-          </div>
-        </div>
-        <div class="item-actions">
-          <button class="btn-small" onclick="editMeter('${m.id}')">Редактировать</button>
-          <button class="btn-small" onclick="deleteMeter('${m.id}')">Удалить</button>
-        </div>
-      </div>`;
+  state.meters.forEach(function(m) {
+    var typeText = m.type === 'cumulative' ? 'Счётчик • Начало: ' + m.start + ' ' + m.unit : 'По площади • Объём энергии';
+    box.innerHTML += 
+      '<div class="item">' +
+        '<div class="item-head">' +
+          '<div>' +
+            '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
+            '<div class="item-meta">' + typeText + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="item-actions">' +
+          '<button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button>' +
+          '<button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button>' +
+        '</div>' +
+      '</div>';
   });
 }
 
 function getPreviousReading(meterId, currentMonthKeyStr) {
-  const months = Object.keys(state.records).sort().reverse();
-  for (let m of months) {
+  var months = Object.keys(state.records).sort().reverse();
+  for (var i=0; i<months.length; i++) {
+    var m = months[i];
     if (m < currentMonthKeyStr && state.records[m][meterId] && state.records[m][meterId].reading !== undefined) {
       return Number(state.records[m][meterId].reading);
     }
   }
-  const meter = state.meters.find(x => x.id === meterId);
+  var meter = state.meters.find(function(x){ return x.id === meterId; });
   return meter ? Number(meter.start) : 0;
 }
 
@@ -309,91 +304,100 @@ function renderMonth(){
   document.getElementById('monthTitle').textContent = monthTitle(currentMonth);
   
   if(!state.records[currentMonth]) state.records[currentMonth] = {};
-  const currentRecord = state.records[currentMonth];
+  var currentRecord = state.records[currentMonth];
 
-  const box = document.getElementById('metersReadingList');
+  var box = document.getElementById('metersReadingList');
   box.innerHTML = state.meters.length ? '' : '<div class="empty">Добавьте статьи расходов на вкладке «Настройки»</div>';
 
-  let totalCost = 0;
+  var totalCost = 0;
 
-  state.meters.forEach(m => {
-    const record = currentRecord[m.id] || { reading: '', tariff: '', amount: '' };
-    const currentVal = record.reading;
-    const currentTariff = record.tariff;
-    const currentAmount = record.amount;
+  state.meters.forEach(function(m) {
+    var record = currentRecord[m.id] || { reading: '', tariff: '', amount: '', volume: '' };
+    var currentVal = record.reading !== undefined ? record.reading : '';
+    var currentTariff = record.tariff !== undefined ? record.tariff : '';
+    var currentAmount = record.amount !== undefined ? record.amount : '';
+    var currentVolume = record.volume !== undefined ? record.volume : '';
     
-    let detailsHtml = '';
+    var detailsHtml = '';
 
     if (m.type === 'cumulative') {
-      const prevVal = getPreviousReading(m.id, currentMonth);
-      let cons = 0;
-      let cost = 0;
+      var prevVal = getPreviousReading(m.id, currentMonth);
+      var cons = 0;
+      var cost = 0;
 
       if (currentVal !== '' && currentTariff !== '') {
         cons = Number(currentVal) - prevVal;
         if (cons < 0) cons = 0;
         cost = cons * Number(currentTariff);
         totalCost += cost;
-        detailsHtml = `
-          <div class="item-meta" style="color:var(--accent); margin-top:4px">
-            Расход: <b>${cons.toFixed(2)} ${m.unit}</b> × ${currentTariff} € = <b>${fmt(cost)}</b>
-          </div>`;
+        detailsHtml = '<div class="item-meta" style="color:var(--accent); margin-top:4px">' +
+            'Расход: <b>' + cons.toFixed(2) + ' ' + m.unit + '</b> × ' + currentTariff + ' € = <b>' + fmt(cost) + '</b>' +
+          '</div>';
       } else if (currentVal !== '') {
         cons = Number(currentVal) - prevVal;
         if (cons < 0) cons = 0;
-        detailsHtml = `<div class="item-meta" style="margin-top:4px">Расход: <b>${cons.toFixed(2)} ${m.unit}</b> (тариф не введён)</div>`;
+        detailsHtml = '<div class="item-meta" style="margin-top:4px">Расход: <b>' + cons.toFixed(2) + ' ' + m.unit + '</b> (тариф не введён)</div>';
       } else {
-        detailsHtml = `<div class="item-meta" style="margin-top:4px">Предыдущее: ${prevVal} ${m.unit}</div>`;
+        detailsHtml = '<div class="item-meta" style="margin-top:4px">Предыдущее: ' + prevVal + ' ' + m.unit + '</div>';
       }
 
-      box.innerHTML += `
-        <div class="item">
-          <div class="item-name">${escapeHtml(m.name)}</div>
-          ${detailsHtml}
-          <div class="field-row">
-            <div class="field-box">
-              <label>Текущее (${m.unit})</label>
-              <input type="number" step="0.01" placeholder="0.00" value="${currentVal}" onchange="updateRecord('${m.id}', 'reading', this.value)">
-            </div>
-            <div class="field-box">
-              <label>Тариф (€)</label>
-              <input type="number" step="0.0001" placeholder="0.00" value="${currentTariff}" onchange="updateRecord('${m.id}', 'tariff', this.value)">
-            </div>
-          </div>
-        </div>`;
+      box.innerHTML += 
+        '<div class="item">' +
+          '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
+          detailsHtml +
+          '<div class="field-row">' +
+            '<div class="field-box">' +
+              '<label>Текущее (' + m.unit + ')</label>' +
+              '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" onchange="updateRecord(\'' + m.id + '\', \'reading\', this.value)">' +
+            '</div>' +
+            '<div class="field-box">' +
+              '<label>Тариф (€)</label>' +
+              '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" onchange="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
+            '</div>' +
+          '</div>' +
+        '</div>';
     } 
     else if (m.type === 'area') {
-      let cost = 0;
-      let amountVal = record.amount !== undefined ? record.amount : '';
-      let tariffVal = record.tariff !== undefined ? record.tariff : '';
+      var cost = 0;
 
-      if (amountVal !== '') {
-        cost = Number(amountVal);
+      // Расчет по объему энергии
+      if (currentVolume !== '' && currentTariff !== '') {
+        cost = Number(currentVolume) * state.area * Number(currentTariff);
         totalCost += cost;
-        detailsHtml = `<div class="item-meta" style="color:var(--accent); margin-top:4px">Введена сумма из квитанции: <b>${fmt(cost)}</b></div>`;
-      } else if (tariffVal !== '') {
-        cost = Number(tariffVal) * state.area;
+        detailsHtml = '<div class="item-meta" style="color:var(--accent); margin-top:4px">' +
+            currentVolume + ' × ' + state.area + ' м² × ' + currentTariff + ' € = <b>' + fmt(cost) + '</b>' +
+          '</div>';
+      } 
+      // Если ввели итоговую сумму
+      else if (currentAmount !== '') {
+        cost = Number(currentAmount);
         totalCost += cost;
-        detailsHtml = `<div class="item-meta" style="color:var(--accent); margin-top:4px">${state.area} м² × ${tariffVal} €/м² = <b>${fmt(cost)}</b></div>`;
+        detailsHtml = '<div class="item-meta" style="color:var(--accent); margin-top:4px">Введена готовая сумма: <b>' + fmt(cost) + '</b></div>';
       } else {
-        detailsHtml = `<div class="item-meta" style="margin-top:4px">Площадь квартиры: ${state.area} м²</div>`;
+        detailsHtml = '<div class="item-meta" style="margin-top:4px">Площадь: ' + state.area + ' м²</div>';
       }
 
-      box.innerHTML += `
-        <div class="item">
-          <div class="item-name">${escapeHtml(m.name)}</div>
-          ${detailsHtml}
-          <div class="field-row">
-            <div class="field-box">
-              <label>Тариф (€/м²)</label>
-              <input type="number" step="0.0001" placeholder="0.0000" value="${tariffVal}" onchange="updateRecord('${m.id}', 'tariff', this.value)">
-            </div>
-            <div class="field-box">
-              <label>Сумма из квитанции (€)</label>
-              <input type="number" step="0.01" placeholder="0.00" value="${amountVal}" onchange="updateRecord('${m.id}', 'amount', this.value)">
-            </div>
-          </div>
-        </div>`;
+      box.innerHTML += 
+        '<div class="item">' +
+          '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
+          detailsHtml +
+          '<div class="field-row">' +
+            '<div class="field-box">' +
+              '<label>Объём на 1 м²</label>' +
+              '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentVolume + '" onchange="updateRecord(\'' + m.id + '\', \'volume\', this.value)">' +
+            '</div>' +
+            '<div class="field-box">' +
+              '<label>Тариф за 1 ед.</label>' +
+              '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" onchange="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
+            '</div>' +
+          '</div>' +
+          '<div class="field-row">' +
+            '<div class="field-box">' +
+              '<label>Или сумма из квитанции (€)</label>' +
+              '<input type="number" step="0.01" placeholder="0.00" value="' + currentAmount + '" onchange="updateRecord(\'' + m.id + '\', \'amount\', this.value)">' +
+            '</div>' +
+          '</div>' +
+        '</div>';
     }
   });
 
@@ -402,14 +406,17 @@ function renderMonth(){
 
 function updateRecord(meterId, field, val) {
   if(!state.records[currentMonth]) state.records[currentMonth] = {};
-  if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', amount:''};
+  if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', amount:'', volume:''};
   
   state.records[currentMonth][meterId][field] = val !== '' ? parseFloat(val) : '';
 
-  // Взаимоисключение для площадных счетов: если ввели сумму, стираем тариф, и наоборот
+  // Если ввели сумму, стираем объем и тариф (чтобы не было двойного счета)
   if (field === 'amount' && val !== '') {
+    state.records[currentMonth][meterId].volume = '';
     state.records[currentMonth][meterId].tariff = '';
-  } else if (field === 'tariff' && val !== '') {
+  } 
+  // Если ввели объем, стираем сумму
+  else if (field === 'volume' && val !== '') {
     state.records[currentMonth][meterId].amount = '';
   }
 
@@ -418,61 +425,65 @@ function updateRecord(meterId, field, val) {
 }
 
 function renderHistory(){
-  const box = document.getElementById('historyList');
+  var box = document.getElementById('historyList');
   box.innerHTML = '';
 
-  const keys = new Set(Object.keys(state.records));
-  const now = new Date();
-  for(let i=0; i<12; i++){ 
-    const d = new Date(now.getFullYear(), now.getMonth()-i, 1); 
+  var keys = new Set(Object.keys(state.records));
+  var now = new Date();
+  for(var i=0; i<12; i++){ 
+    var d = new Date(now.getFullYear(), now.getMonth()-i, 1); 
     keys.add(monthKey(d.getFullYear(), d.getMonth()+1)); 
   }
   
-  const sorted = Array.from(keys).sort().reverse();
-  let hasAny = false;
+  var sorted = Array.from(keys).sort().reverse();
+  var hasAny = false;
 
-  sorted.forEach(key => {
-    const rec = state.records[key];
+  sorted.forEach(function(key) {
+    var rec = state.records[key];
     if(!rec || Object.keys(rec).length === 0) return;
     
     hasAny = true;
-    let monthTotalCost = 0;
+    var monthTotalCost = 0;
     
-    state.meters.forEach(m => {
-      const data = rec[m.id];
+    state.meters.forEach(function(m) {
+      var data = rec[m.id];
       if (data) {
         if (m.type === 'area') {
           if (data.amount) {
             monthTotalCost += Number(data.amount);
-          } else if (data.tariff) {
-            monthTotalCost += state.area * Number(data.tariff);
+          } else if (data.volume && data.tariff) {
+            monthTotalCost += state.area * Number(data.volume) * Number(data.tariff);
           }
         } else if (m.type === 'cumulative' && data.reading && data.tariff) {
-          const prev = getPreviousReading(m.id, key);
-          let cons = Number(data.reading) - prev;
+          var prev = getPreviousReading(m.id, key);
+          var cons = Number(data.reading) - prev;
           if (cons > 0) monthTotalCost += cons * Number(data.tariff);
         }
       }
     });
 
-    box.innerHTML += `
-      <div class="item" style="cursor:pointer" onclick="currentMonth='${key}'; switchTab('month');">
-        <div class="item-head">
-          <div>
-            <div class="item-name">${monthTitle(key)}</div>
-            <div class="item-meta">Внесено данных: ${Object.keys(rec).length}</div>
-          </div>
-          <div class="item-sum" style="color:var(--accent); font-weight:bold">${monthTotalCost > 0 ? fmt(monthTotalCost) : ''}</div>
-        </div>
-      </div>`;
+    box.innerHTML += 
+      '<div class="item" style="cursor:pointer" onclick="currentMonth=\'' + key + '\'; switchTab(\'month\');">' +
+        '<div class="item-head">' +
+          '<div>' +
+            '<div class="item-name">' + monthTitle(key) + '</div>' +
+            '<div class="item-meta">Внесено данных: ' + Object.keys(rec).length + '</div>' +
+          '</div>' +
+          '<div class="item-sum" style="color:var(--accent); font-weight:bold">' + (monthTotalCost > 0 ? fmt(monthTotalCost) : '') + '</div>' +
+        '</div>' +
+      '</div>';
   });
 
   if(!hasAny) box.innerHTML = '<div class="empty">Данных пока нет</div>';
 }
 
 function switchTab(name){
-  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  var pages = document.querySelectorAll('.tab-page');
+  for(var i=0; i<pages.length; i++) pages[i].classList.remove('active');
+  
+  var btns = document.querySelectorAll('.tabs button');
+  for(var j=0; j<btns.length; j++) btns[j].classList.remove('active');
+  
   document.getElementById('page-' + name).classList.add('active');
   document.querySelector('.tabs button[data-tab="' + name + '"]').classList.add('active');
   
@@ -480,13 +491,15 @@ function switchTab(name){
   if(name === 'meters') renderMeters();
   if(name === 'history') renderHistory();
 }
+
 function shiftMonth(delta){
   if(editingMeterId) cancelMeterEdit();
-  const {year, month} = parseMonthKey(currentMonth);
-  const d = new Date(year, month - 1 + delta, 1);
+  var m = parseMonthKey(currentMonth);
+  var d = new Date(m.year, m.month - 1 + delta, 1);
   currentMonth = monthKey(d.getFullYear(), d.getMonth()+1);
   renderMonth();
 }
+
 function goCurrentMonth(){
   if(editingMeterId) cancelMeterEdit();
   currentMonth = currentMonthKey();
@@ -494,11 +507,54 @@ function goCurrentMonth(){
 }
 
 function exportData(){
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = 'meters-' + todayISO() + '.json'; a.click();
 }
+
 function importData(){
-  const file = document.getElementById('importFile').files[0];
+  var file = document.getElementById('importFile').files[0];
   if(!file) return;
-  if(!confirm('Импорт заменит все данные. 
+  if(!confirm('Импорт заменит все данные. Продолжить?')) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var p = JSON.parse(e.target.result);
+      state.area = p.area || 60.4;
+      state.meters = p.meters || []; state.records = p.records || {};
+      saveState(); renderMeters(); renderMonth(); renderHistory();
+      alert('Импорт успешен'); document.getElementById('importFile').value = '';
+    } catch(err) { alert('Ошибка файла'); }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function clearAll(){
+  if(confirm('Удалить ВСЕ данные?')) {
+    state = { area: 60.4, meters: [], records: {} };
+    saveState(); renderMeters(); renderMonth(); renderHistory();
+  }
+}
+
+function escapeHtml(s){ 
+  return String(s).replace(/[&<>"']/g, function(ch) {
+    if(ch==='&') return '&amp;';
+    if(ch==='<') return '&lt;';
+    if(ch==='>') return '&gt;';
+    if(ch==='"') return '&quot;';
+    if(ch==="'") return '&#39;';
+    return ch;
+  });
+}
+
+// Инициализация при загрузке
+window.onload = function() {
+  loadState();
+  currentMonth = currentMonthKey();
+  toggleTypeFields('cumulative');
+  renderMonth();
+  switchTab('month');
+};
+</script>
+</body>
+</html>
