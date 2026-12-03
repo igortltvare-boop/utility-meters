@@ -103,7 +103,7 @@ button:active{transform:scale(.98);opacity:.9}
   <div class="card">
     <h2>Параметры квартиры</h2>
     <label>Общая площадь (м²)</label>
-    <input id="areaInput" type="number" step="0.01" placeholder="60.4" onchange="saveArea(this.value)">
+    <input id="areaInput" type="number" step="0.01" placeholder="60.4" oninput="saveArea(this.value)">
     <div class="hint">Нужна для расчета отопления, мусора и обслуживания дома.</div>
   </div>
 
@@ -166,7 +166,7 @@ button:active{transform:scale(.98);opacity:.9}
 </div>
 
 <script>
-var STORAGE_KEY = 'meters_app_v4';
+var STORAGE_KEY = 'meters_app_v5';
 var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 var state = { 
@@ -347,11 +347,11 @@ function renderMonth(){
           '<div class="field-row">' +
             '<div class="field-box">' +
               '<label>Текущее (' + m.unit + ')</label>' +
-              '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" onchange="updateRecord(\'' + m.id + '\', \'reading\', this.value)">' +
+              '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="updateRecord(\'' + m.id + '\', \'reading\', this.value)">' +
             '</div>' +
             '<div class="field-box">' +
               '<label>Тариф (€)</label>' +
-              '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" onchange="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
+              '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -359,15 +359,13 @@ function renderMonth(){
     else if (m.type === 'area') {
       var cost = 0;
 
-      // Приоритет: если ввели сумму из квитанции, берем её
       if (currentAmount !== '') {
         cost = Number(currentAmount);
         totalCost += cost;
         detailsHtml = '<div class="item-meta" style="color:var(--accent); margin-top:4px">Введена готовая сумма: <b>' + fmt(cost) + '</b></div>';
       } 
-      // Иначе, если есть тариф за метр, считаем площадь * тариф
       else if (currentTariff !== '') {
-        cost = Number(currentTariff) * state.area;
+        cost = Number(currentTariff) * Number(state.area);
         totalCost += cost;
         detailsHtml = '<div class="item-meta" style="color:var(--accent); margin-top:4px">' + state.area + ' м² × ' + currentTariff + ' €/м² = <b>' + fmt(cost) + '</b></div>';
       } else {
@@ -381,11 +379,11 @@ function renderMonth(){
           '<div class="field-row">' +
             '<div class="field-box">' +
               '<label>Тариф (€/м²)</label>' +
-              '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" onchange="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
+              '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="updateRecord(\'' + m.id + '\', \'tariff\', this.value)">' +
             '</div>' +
             '<div class="field-box">' +
               '<label>Или сумма из квитанции (€)</label>' +
-              '<input type="number" step="0.01" placeholder="0.00" value="' + currentAmount + '" onchange="updateRecord(\'' + m.id + '\', \'amount\', this.value)">' +
+              '<input type="number" step="0.01" placeholder="0.00" value="' + currentAmount + '" oninput="updateRecord(\'' + m.id + '\', \'amount\', this.value)">' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -401,7 +399,6 @@ function updateRecord(meterId, field, val) {
   
   state.records[currentMonth][meterId][field] = val !== '' ? parseFloat(val) : '';
 
-  // Взаимоисключение: если ввели сумму, стираем тариф, чтобы не задвоилось
   if (field === 'amount' && val !== '') {
     state.records[currentMonth][meterId].tariff = '';
   } else if (field === 'tariff' && val !== '') {
@@ -440,7 +437,7 @@ function renderHistory(){
           if (data.amount) {
             monthTotalCost += Number(data.amount);
           } else if (data.tariff) {
-            monthTotalCost += state.area * Number(data.tariff);
+            monthTotalCost += Number(state.area) * Number(data.tariff);
           }
         } else if (m.type === 'cumulative' && data.reading && data.tariff) {
           var prev = getPreviousReading(m.id, key);
@@ -535,7 +532,6 @@ function escapeHtml(s){
   });
 }
 
-// Инициализация при загрузке
 window.onload = function() {
   loadState();
   currentMonth = currentMonthKey();
