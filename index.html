@@ -23,12 +23,6 @@ body{
 h1{font-size:1.15rem;color:var(--accent);text-align:center;margin:6px 0 12px}
 h2{font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:0 0 10px}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 3px 14px rgba(0,0,0,.3)}
-.row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
-.row:last-child{border-bottom:none}
-.row .label{color:var(--muted);font-size:.9rem}
-.row .value{font-weight:600}
-.row.total{border-top:2px solid var(--accent);margin-top:6px;padding-top:10px;border-bottom:none}
-.row.total .label,.row.total .value{font-size:1.05rem;color:var(--green)}
 input,select,button,textarea{font-family:inherit;font-size:1rem}
 input,select,textarea{
   width:100%;padding:11px 12px;border:2px solid var(--border);
@@ -61,15 +55,16 @@ button:active{transform:scale(.98);opacity:.9}
 .month-title{font-size:1.05rem;font-weight:700;text-align:center;flex:1}
 .item{background:var(--card2);border-radius:10px;padding:12px;margin-bottom:8px}
 .item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.item-name{font-weight:600;font-size:1rem; margin-bottom:6px;}
-.item-meta{font-size:.85rem;color:var(--muted);margin-top:3px}
+.item-name{font-weight:600;font-size:1.05rem; margin-bottom:6px;}
+.item-meta{font-size:.9rem;color:var(--muted);margin-top:4px; line-height:1.5;}
 .item-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .empty{color:var(--muted);text-align:center;padding:16px 0;font-size:.9rem}
 .hint{font-size:.78rem;color:var(--muted);margin-top:6px}
-.field-row { display:flex; gap:8px; margin-top:8px; }
+.field-row { display:flex; gap:8px; margin-top:10px; }
 .field-box { flex:1; }
 .field-box label { margin-top:0; font-size:0.75rem; }
-.highlight-text { color: var(--accent); font-weight: bold; }
+.highlight-text { color: var(--accent); font-weight: bold; font-size: 1rem; }
+.cost-text { color: var(--green); font-weight: bold; font-size: 1rem; }
 </style>
 </head>
 <body>
@@ -87,14 +82,8 @@ button:active{transform:scale(.98);opacity:.9}
     <button class="btn-small" style="width:100%" onclick="goCurrentMonth()">Текущий месяц</button>
   </div>
 
-  <div class="card">
-    <h2>Данные за месяц</h2>
+  <div class="card" style="background:transparent; box-shadow:none; padding:0;">
     <div id="metersReadingList"></div>
-  </div>
-
-  <div class="card">
-    <h2>Итого за месяц</h2>
-    <div class="row total"><span class="label">Общая сумма</span><span class="value" id="sumCost">0.00 €</span></div>
   </div>
 </div>
 
@@ -167,7 +156,7 @@ button:active{transform:scale(.98);opacity:.9}
 </div>
 
 <script>
-var STORAGE_KEY = 'meters_app_v7';
+var STORAGE_KEY = 'meters_app_v8';
 var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 var state = { 
@@ -301,6 +290,34 @@ function getPreviousReading(meterId, currentMonthKeyStr) {
   return meter ? Number(meter.start) : 0;
 }
 
+function buildDetailHtml(meter, record) {
+  if (meter.type === 'water') {
+    var prevVal = getPreviousReading(meter.id, currentMonth);
+    var cons = 0;
+    var costHtml = '';
+    if (record.reading !== undefined && record.reading !== '') {
+      cons = Number(record.reading) - prevVal;
+      if (cons < 0) cons = 0;
+      if (record.tariff !== undefined && record.tariff !== '') {
+        var cost = cons * Number(record.tariff);
+        costHtml = ' | Стоимость: <span class="cost-text">' + fmt(cost) + '</span>';
+      }
+    }
+    return 'Расход: <span class="highlight-text">' + cons.toFixed(2) + ' ' + meter.unit + '</span>' + costHtml;
+  } else {
+    var total = record.total !== undefined ? record.total : '';
+    var tariff = record.tariff !== undefined ? record.tariff : '';
+    if (total !== '') {
+      return 'Цена всей квартиры: <span class="cost-text">' + fmt(total) + '</span> (вручную)';
+    } else if (tariff !== '') {
+      var calcTotal = Number(tariff) * state.area;
+      return 'Цена всей квартиры (' + state.area + ' м²): <span class="cost-text">' + fmt(calcTotal) + '</span>';
+    } else {
+      return 'Площадь квартиры: ' + state.area + ' м²';
+    }
+  }
+}
+
 function renderMonth(){
   document.getElementById('monthTitle').textContent = monthTitle(currentMonth);
   
@@ -308,7 +325,7 @@ function renderMonth(){
   var currentRecord = state.records[currentMonth];
 
   var box = document.getElementById('metersReadingList');
-  box.innerHTML = state.meters.length ? '' : '<div class="empty">Добавьте статьи расходов на вкладке «Настройки»</div>';
+  box.innerHTML = state.meters.length ? '' : '<div class="card"><div class="empty">Добавьте статьи расходов на вкладке «Настройки»</div></div>';
 
   state.meters.forEach(function(m) {
     var record = currentRecord[m.id] || { reading: '', tariff: '', total: '' };
@@ -316,64 +333,41 @@ function renderMonth(){
     var currentTariff = record.tariff !== undefined ? record.tariff : '';
     var currentTotal = record.total !== undefined ? record.total : '';
     
-    var detailsHtml = '';
+    var detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">' + buildDetailHtml(m, record) + '</div>';
+
+    var html = '<div class="card" style="margin-bottom:10px;">' +
+      '<div class="item-name" style="color:var(--accent);">' + escapeHtml(m.name) + '</div>' +
+      detailsHtml;
 
     if (m.type === 'water') {
-      var prevVal = getPreviousReading(m.id, currentMonth);
-      var cons = 0;
-      if (currentVal !== '') {
-        cons = Number(currentVal) - prevVal;
-        if (cons < 0) cons = 0;
-        detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">Расход: <span class="highlight-text">' + cons.toFixed(2) + ' ' + m.unit + '</span></div>';
-      } else {
-        detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">Предыдущее: ' + prevVal + ' ' + m.unit + '</div>';
-      }
-
-      box.innerHTML += 
-        '<div class="item">' +
-          '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
-          detailsHtml +
-          '<div class="field-row">' +
-            '<div class="field-box">' +
-              '<label>Текущее (' + m.unit + ')</label>' +
-              '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)">' +
-            '</div>' +
-            '<div class="field-box">' +
-              '<label>Тариф (€)</label>' +
-              '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
-            '</div>' +
+      html += 
+        '<div class="field-row">' +
+          '<div class="field-box">' +
+            '<label>Текущее (' + m.unit + ')</label>' +
+            '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)">' +
+          '</div>' +
+          '<div class="field-box">' +
+            '<label>Тариф (€/ ' + m.unit + ')</label>' +
+            '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
           '</div>' +
         '</div>';
-    } 
-    else if (m.type === 'heating') {
-      if (currentTotal !== '') {
-        detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">Цена всей квартиры: <span class="highlight-text">' + fmt(currentTotal) + '</span> (введено вручную)</div>';
-      } else if (currentTariff !== '') {
-        var calcTotal = Number(currentTariff) * state.area;
-        detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">Цена всей квартиры (' + state.area + ' м²): <span class="highlight-text">' + fmt(calcTotal) + '</span></div>';
-      } else {
-        detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">Площадь: ' + state.area + ' м²</div>';
-      }
-
-      box.innerHTML += 
-        '<div class="item">' +
-          '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
-          detailsHtml +
-          '<div class="field-row">' +
-            '<div class="field-box">' +
-              '<label>Тариф (€/м²)</label>' +
-              '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
-            '</div>' +
-            '<div class="field-box">' +
-              '<label>Или сумма из квитанции (€)</label>' +
-              '<input type="number" step="0.01" placeholder="0.00" value="' + currentTotal + '" oninput="handleInput(\'' + m.id + '\', \'total\', this.value)">' +
-            '</div>' +
+    } else if (m.type === 'heating') {
+      html += 
+        '<div class="field-row">' +
+          '<div class="field-box">' +
+            '<label>Тариф (€/м²)</label>' +
+            '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
+          '</div>' +
+          '<div class="field-box">' +
+            '<label>Или сумма (€)</label>' +
+            '<input type="number" step="0.01" placeholder="0.00" value="' + currentTotal + '" oninput="handleInput(\'' + m.id + '\', \'total\', this.value)">' +
           '</div>' +
         '</div>';
     }
-  });
 
-  updateTotalCost();
+    html += '</div>';
+    box.innerHTML += html;
+  });
 }
 
 function handleInput(meterId, field, val) {
@@ -390,53 +384,14 @@ function handleInput(meterId, field, val) {
 
   saveState();
 
+  // Обновляем только текст подсказки под этим конкретным счетчиком, не перерисовывая весь экран
   var meter = state.meters.find(function(x){ return x.id === meterId; });
+  var record = state.records[currentMonth][meterId];
   var detailEl = document.getElementById('detail-' + meterId);
-
-  if (meter.type === 'water') {
-    var prev = getPreviousReading(meterId, currentMonth);
-    var current = state.records[currentMonth][meterId].reading || 0;
-    var cons = Math.max(0, current - prev);
-    detailEl.innerHTML = 'Расход: <span class="highlight-text">' + cons.toFixed(2) + ' ' + meter.unit + '</span>';
-  } else if (meter.type === 'heating') {
-    var tariff = state.records[currentMonth][meterId].tariff || 0;
-    var total = state.records[currentMonth][meterId].total || 0;
-    if (total > 0) {
-      detailEl.innerHTML = 'Цена всей квартиры: <span class="highlight-text">' + fmt(total) + '</span> (введено вручную)';
-    } else if (tariff > 0) {
-      detailEl.innerHTML = 'Цена всей квартиры (' + state.area + ' м²): <span class="highlight-text">' + fmt(tariff * state.area) + '</span>';
-    } else {
-      detailEl.innerHTML = 'Площадь: ' + state.area + ' м²';
-    }
+  
+  if (detailEl && meter) {
+    detailEl.innerHTML = buildDetailHtml(meter, record);
   }
-
-  updateTotalCost();
-}
-
-function updateTotalCost() {
-  var md = state.records[currentMonth] || {};
-  var total = 0;
-
-  state.meters.forEach(function(m) {
-    var rec = md[m.id];
-    if (!rec) return;
-
-    if (m.type === 'water') {
-      if (rec.reading !== undefined && rec.tariff !== undefined) {
-        var prev = getPreviousReading(m.id, currentMonth);
-        var cons = Math.max(0, rec.reading - prev);
-        total += cons * rec.tariff;
-      }
-    } else if (m.type === 'heating') {
-      if (rec.total !== undefined && rec.total !== '') {
-        total += rec.total;
-      } else if (rec.tariff !== undefined) {
-        total += rec.tariff * state.area;
-      }
-    }
-  });
-
-  document.getElementById('sumCost').textContent = fmt(total);
 }
 
 function renderHistory(){
@@ -486,7 +441,7 @@ function renderHistory(){
         '<div class="item-head">' +
           '<div>' +
             '<div class="item-name">' + monthTitle(key) + '</div>' +
-            '<div class="item-meta">Сумма: ' + fmt(monthTotal) + '</div>' +
+            '<div class="item-meta">Общая сумма: <span style="color:var(--accent); font-weight:bold">' + fmt(monthTotal) + '</span></div>' +
           '</div>' +
           '<div style="color:var(--accent); font-weight:bold; font-size:1.2rem;">→</div>' +
         '</div>' +
