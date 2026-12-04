@@ -72,11 +72,8 @@ button:active{transform:scale(.98);opacity:.9}
 
 <h1>💧 Журнал коммуналки</h1>
 
-<!-- ================= ПОКАЗАНИЯ ================= -->
 <div class="tab-page active" id="page-month">
-  
   <select id="aptSelectorMonth" class="apt-selector" onchange="switchApartment(this.value)"></select>
-
   <div class="card">
     <div class="month-nav">
       <button onclick="shiftMonth(-1)">←</button>
@@ -85,55 +82,44 @@ button:active{transform:scale(.98);opacity:.9}
     </div>
     <button class="btn-small" style="width:100%" onclick="goCurrentMonth()">Текущий месяц</button>
   </div>
-
   <div class="card" style="background:transparent; box-shadow:none; padding:0;">
     <div id="metersReadingList"></div>
   </div>
 </div>
 
-<!-- ================= СЧЕТЧИКИ И НАСТРОЙКИ ================= -->
 <div class="tab-page" id="page-meters">
-  
   <select id="aptSelectorSettings" class="apt-selector" onchange="switchApartment(this.value)"></select>
-
   <div class="card">
     <h2>Параметры квартиры</h2>
     <label>Название квартиры</label>
     <input id="aptNameInput" type="text" placeholder="Например: Вирби 18-62" oninput="saveAptName(this.value)">
     <label style="margin-top:12px">Общая площадь (м²)</label>
     <input id="areaInput" type="number" step="0.01" placeholder="60.4" oninput="saveArea(this.value)">
-    <div class="hint">Используется для расчета стоимости отопления.</div>
   </div>
-
   <div class="card" id="meterFormCard">
     <h2 id="meterFormTitle">Добавить статью расходов</h2>
     <label>Название</label>
     <input id="mName" placeholder="Вода холодная / Отопление">
-    
     <label>Тип расчёта</label>
     <select id="mType" onchange="toggleTypeFields(this.value)">
       <option value="water">По счётчику (Вода/Газ)</option>
       <option value="heating">По площади (Отопление/Мусор)</option>
     </select>
-
     <div id="waterFields">
       <label>Единица измерения</label>
       <input id="mUnit" placeholder="м³" value="м³">
       <label>Начальное показание счётчика</label>
       <input id="mStart" type="number" step="0.01" min="0" placeholder="100">
     </div>
-
     <button class="btn-main" id="saveMeterBtn" onclick="addMeter()">Сохранить</button>
     <button class="btn-small" id="cancelMeterBtn" style="display:none;width:100%;margin-top:8px" onclick="cancelMeterEdit()">Отмена</button>
   </div>
-
   <div class="card">
     <h2>Мои статьи расходов</h2>
     <div id="metersList"></div>
   </div>
 </div>
 
-<!-- ================= ИСТОРИЯ ================= -->
 <div class="tab-page" id="page-history">
   <div class="card">
     <h2>История по месяцам</h2>
@@ -141,7 +127,6 @@ button:active{transform:scale(.98);opacity:.9}
   </div>
 </div>
 
-<!-- ================= ДАННЫЕ ================= -->
 <div class="tab-page" id="page-data">
   <div class="card">
     <h2>Экспорт и импорт</h2>
@@ -164,8 +149,7 @@ button:active{transform:scale(.98);opacity:.9}
 </div>
 
 <script>
-// ВАЖНО: Вернул v8, чтобы приложение нашло старые данные!
-var STORAGE_KEY = 'meters_app_v8'; 
+var STORAGE_KEY = 'meters_app_v9'; 
 var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 var state = { 
@@ -181,9 +165,21 @@ var currentMonth = null;
 var editingMeterId = null;
 
 function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
 function loadState(){
   try{
-    var raw = localStorage.getItem(STORAGE_KEY);
+    // 1. Сначала пытаемся загрузить актуальную версию v9
+    var raw = localStorage.getItem('meters_app_v9');
+    
+    // 2. Если v9 нет (первый запуск после обновления), ищем старые версии для переноса
+    if (!raw) {
+      var keysToTry = ['meters_app_v8', 'meters_app_v7', 'meters_app_v6', 'meters_app_v5', 'meters_app_v1'];
+      for (var i=0; i<keysToTry.length; i++) {
+        raw = localStorage.getItem(keysToTry[i]);
+        if (raw) break; 
+      }
+    }
+
     if(raw){
       var parsed = JSON.parse(raw);
       // Если это старые данные (без квартир), мигрируем их
@@ -193,12 +189,12 @@ function loadState(){
           { id: 'apt2', name: 'Силламяэ (Виру пст 15)', area: 48.0 }
         ];
         parsed.currentAptId = 'apt1';
-        // Привязываем старые счетчики к первой квартире
         if (parsed.meters) {
-          parsed.meters.forEach(m => m.apartmentId = 'apt1');
+          parsed.meters.forEach(m => { if(!m.apartmentId) m.apartmentId = 'apt1'; });
         }
       }
       state = parsed;
+      saveState(); // Сохраняем уже в новую версию v9
     }
   }catch(e){ console.error(e); }
 }
@@ -243,7 +239,6 @@ function saveAptName(val) {
   var apt = getCurrentApt();
   apt.name = val.trim() || 'Без названия';
   saveState();
-  
   var opts1 = document.querySelectorAll('#aptSelectorMonth option');
   var opts2 = document.querySelectorAll('#aptSelectorSettings option');
   opts1.forEach(opt => { if (opt.value === apt.id) opt.textContent = apt.name; });
@@ -294,9 +289,7 @@ function editMeter(id){
   document.getElementById('mType').value = m.type;
   document.getElementById('mUnit').value = m.unit;
   document.getElementById('mStart').value = m.start;
-  
   toggleTypeFields(m.type);
-  
   document.getElementById('meterFormTitle').textContent = 'Редактирование';
   document.getElementById('saveMeterBtn').textContent = 'Обновить';
   document.getElementById('cancelMeterBtn').style.display = 'block';
@@ -324,10 +317,8 @@ function renderMeters(){
   var apt = getCurrentApt();
   document.getElementById('areaInput').value = apt.area;
   document.getElementById('aptNameInput').value = apt.name;
-  
   var box = document.getElementById('metersList');
   var myMeters = state.meters.filter(m => m.apartmentId === state.currentAptId);
-  
   box.innerHTML = myMeters.length ? '' : '<div class="empty">Для этой квартиры еще нет счетов</div>';
   
   myMeters.forEach(function(m) {
@@ -391,13 +382,10 @@ function buildDetailHtml(meter, record, aptArea) {
 function renderMonth(){
   document.getElementById('monthTitle').textContent = monthTitle(currentMonth);
   var apt = getCurrentApt();
-  
   if(!state.records[currentMonth]) state.records[currentMonth] = {};
   var currentRecord = state.records[currentMonth];
-
   var box = document.getElementById('metersReadingList');
   var myMeters = state.meters.filter(m => m.apartmentId === state.currentAptId);
-
   box.innerHTML = myMeters.length ? '' : '<div class="card"><div class="empty">Добавьте статьи расходов на вкладке «Настройки»</div></div>';
 
   myMeters.forEach(function(m) {
@@ -405,39 +393,14 @@ function renderMonth(){
     var currentVal = record.reading !== undefined ? record.reading : '';
     var currentTariff = record.tariff !== undefined ? record.tariff : '';
     var currentTotal = record.total !== undefined ? record.total : '';
-    
     var detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">' + buildDetailHtml(m, record, apt.area) + '</div>';
-
-    var html = '<div class="card" style="margin-bottom:10px;">' +
-      '<div class="item-name" style="color:var(--accent);">' + escapeHtml(m.name) + '</div>' +
-      detailsHtml;
+    var html = '<div class="card" style="margin-bottom:10px;"><div class="item-name" style="color:var(--accent);">' + escapeHtml(m.name) + '</div>' + detailsHtml;
 
     if (m.type === 'water') {
-      html += 
-        '<div class="field-row">' +
-          '<div class="field-box">' +
-            '<label>Текущее (' + m.unit + ')</label>' +
-            '<input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)">' +
-          '</div>' +
-          '<div class="field-box">' +
-            '<label>Тариф (€/ ' + m.unit + ')</label>' +
-            '<input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
-          '</div>' +
-        '</div>';
+      html += '<div class="field-row"><div class="field-box"><label>Текущее (' + m.unit + ')</label><input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)"></div><div class="field-box"><label>Тариф (€/ ' + m.unit + ')</label><input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div></div>';
     } else if (m.type === 'heating') {
-      html += 
-        '<div class="field-row">' +
-          '<div class="field-box">' +
-            '<label>Тариф (€/м²)</label>' +
-            '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
-          '</div>' +
-          '<div class="field-box">' +
-            '<label>Или сумма (€)</label>' +
-            '<input type="number" step="0.01" placeholder="0.00" value="' + currentTotal + '" oninput="handleInput(\'' + m.id + '\', \'total\', this.value)">' +
-          '</div>' +
-        '</div>';
+      html += '<div class="field-row"><div class="field-box"><label>Тариф (€/м²)</label><input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div><div class="field-box"><label>Или сумма (€)</label><input type="number" step="0.01" placeholder="0.00" value="' + currentTotal + '" oninput="handleInput(\'' + m.id + '\', \'total\', this.value)"></div></div>';
     }
-
     html += '</div>';
     box.innerHTML += html;
   });
@@ -446,101 +409,60 @@ function renderMonth(){
 function handleInput(meterId, field, val) {
   if(!state.records[currentMonth]) state.records[currentMonth] = {};
   if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', total:''};
-  
   state.records[currentMonth][meterId][field] = val !== '' ? parseFloat(val) : '';
-
-  if (field === 'total' && val !== '') {
-    state.records[currentMonth][meterId].tariff = '';
-  } else if (field === 'tariff' && val !== '') {
-    state.records[currentMonth][meterId].total = '';
-  }
-
+  if (field === 'total' && val !== '') state.records[currentMonth][meterId].tariff = '';
+  else if (field === 'tariff' && val !== '') state.records[currentMonth][meterId].total = '';
   saveState();
-
   var meter = state.meters.find(function(x){ return x.id === meterId; });
   var apt = getCurrentApt();
-  var record = state.records[currentMonth][meterId];
   var detailEl = document.getElementById('detail-' + meterId);
-  
-  if (detailEl && meter) {
-    detailEl.innerHTML = buildDetailHtml(meter, record, apt.area);
-  }
+  if (detailEl && meter) detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], apt.area);
 }
 
 function renderHistory(){
   var box = document.getElementById('historyList');
   box.innerHTML = '';
-  
   var myMeters = state.meters.filter(m => m.apartmentId === state.currentAptId);
   var apt = getCurrentApt();
-
   var keys = new Set(Object.keys(state.records));
   var now = new Date();
-  for(var i=0; i<12; i++){ 
-    var d = new Date(now.getFullYear(), now.getMonth()-i, 1); 
-    keys.add(monthKey(d.getFullYear(), d.getMonth()+1)); 
-  }
-  
+  for(var i=0; i<12; i++){ var d = new Date(now.getFullYear(), now.getMonth()-i, 1); keys.add(monthKey(d.getFullYear(), d.getMonth()+1)); }
   var sorted = Array.from(keys).sort().reverse();
   var hasAny = false;
 
   sorted.forEach(function(key) {
     var rec = state.records[key];
     if(!rec) return;
-    
     var hasValues = false;
     for (var id in rec) {
       var m = myMeters.find(x => x.id === id);
-      if (m && (rec[id].reading || rec[id].tariff || rec[id].total)) {
-        hasValues = true; 
-        break; 
-      }
+      if (m && (rec[id].reading || rec[id].tariff || rec[id].total)) { hasValues = true; break; }
     }
     if (!hasValues) return;
-    
     hasAny = true;
     var monthTotal = 0;
-    
     myMeters.forEach(function(m) {
       var data = rec[m.id];
       if (!data) return;
       if (m.type === 'water') {
-        if (data.reading !== undefined && data.tariff !== undefined) {
-          var prev = getPreviousReading(m.id, key);
-          var cons = Math.max(0, data.reading - prev);
-          monthTotal += cons * data.tariff;
-        }
+        if (data.reading !== undefined && data.tariff !== undefined) monthTotal += Math.max(0, data.reading - getPreviousReading(m.id, key)) * data.tariff;
       } else if (m.type === 'heating') {
         if (data.total !== undefined && data.total !== '') monthTotal += data.total;
         else if (data.tariff !== undefined) monthTotal += data.tariff * apt.area;
       }
     });
-
-    box.innerHTML += 
-      '<div class="item" style="cursor:pointer" onclick="currentMonth=\'' + key + '\'; switchTab(\'month\');">' +
-        '<div class="item-head">' +
-          '<div>' +
-            '<div class="item-name">' + monthTitle(key) + '</div>' +
-            '<div class="item-meta">Общая сумма: <span style="color:var(--accent); font-weight:bold">' + fmt(monthTotal) + '</span></div>' +
-          '</div>' +
-          '<div style="color:var(--accent); font-weight:bold; font-size:1.2rem;">→</div>' +
-        '</div>' +
-      '</div>';
+    box.innerHTML += '<div class="item" style="cursor:pointer" onclick="currentMonth=\'' + key + '\'; switchTab(\'month\');"><div class="item-head"><div><div class="item-name">' + monthTitle(key) + '</div><div class="item-meta">Общая сумма: <span style="color:var(--accent); font-weight:bold">' + fmt(monthTotal) + '</span></div></div><div style="color:var(--accent); font-weight:bold; font-size:1.2rem;">→</div></div></div>';
   });
-
   if(!hasAny) box.innerHTML = '<div class="empty">Данных для этой квартиры пока нет</div>';
 }
 
 function switchTab(name){
   var pages = document.querySelectorAll('.tab-page');
   for(var i=0; i<pages.length; i++) pages[i].classList.remove('active');
-  
   var btns = document.querySelectorAll('.tabs button');
   for(var j=0; j<btns.length; j++) btns[j].classList.remove('active');
-  
   document.getElementById('page-' + name).classList.add('active');
   document.querySelector('.tabs button[data-tab="' + name + '"]').classList.add('active');
-  
   if(name === 'month') renderMonth();
   if(name === 'meters') renderMeters();
   if(name === 'history') renderHistory();
@@ -554,57 +476,12 @@ function shiftMonth(delta){
   renderMonth();
 }
 
-function goCurrentMonth(){
-  if(editingMeterId) cancelMeterEdit();
-  currentMonth = currentMonthKey();
-  renderMonth();
-}
+function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
+function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
+function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
+function clearAll(){ if(confirm('Удалить ВСЕ данные?')) { state = { apartments: [{ id: 'apt1', name: 'Вирби 18-62', area: 60.4 }, { id: 'apt2', name: 'Силламяэ (Виру пст 15)', area: 48.0 }], currentAptId: 'apt1', meters: [], records: {} }; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); } }
 
-function exportData(){
-  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
-  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = 'meters-' + todayISO() + '.json'; a.click();
-}
-
-function importData(){
-  var file = document.getElementById('importFile').files[0];
-  if(!file) return;
-  if(!confirm('Импорт заменит все данные. Продолжить?')) return;
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      var p = JSON.parse(e.target.result);
-      state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4 }];
-      state.currentAptId = p.currentAptId || 'apt1';
-      state.meters = p.meters || []; state.records = p.records || {};
-      saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory();
-      alert('Импорт успешен'); document.getElementById('importFile').value = '';
-    } catch(err) { alert('Ошибка файла'); }
-  };
-  reader.readAsText(file, 'utf-8');
-}
-
-function clearAll(){
-  if(confirm('Удалить ВСЕ данные?')) {
-    state = { 
-      apartments: [{ id: 'apt1', name: 'Вирби 18-62', area: 60.4 }, { id: 'apt2', name: 'Силламяэ (Виру пст 15)', area: 48.0 }],
-      currentAptId: 'apt1',
-      meters: [], records: {} 
-    };
-    saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory();
-  }
-}
-
-function escapeHtml(s){ 
-  return String(s).replace(/[&<>"']/g, function(ch) {
-    if(ch==='&') return '&amp;';
-    if(ch==='<') return '&lt;';
-    if(ch==='>') return '&gt;';
-    if(ch==='"') return '&quot;';
-    if(ch==="'") return '&#39;';
-    return ch;
-  });
-}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch) { if(ch==='&') return '&amp;'; if(ch==='<') return '&lt;'; if(ch==='>') return '&gt;'; if(ch==='"') return '&quot;'; if(ch==="'") return '&#39;'; return ch; }); }
 
 window.onload = function() {
   loadState();
