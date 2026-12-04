@@ -149,7 +149,8 @@ button:active{transform:scale(.98);opacity:.9}
 </div>
 
 <script>
-var STORAGE_KEY = 'meters_app_v9'; 
+// С этого момента мы НИКОГДА не меняем этот ключ
+var STORAGE_KEY = 'meters_app_final'; 
 var MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 var state = { 
@@ -168,33 +169,49 @@ function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); 
 
 function loadState(){
   try{
-    // 1. Сначала пытаемся загрузить актуальную версию v9
-    var raw = localStorage.getItem('meters_app_v9');
+    // 1. Сначала ищем в нашей новой финальной версии
+    var raw = localStorage.getItem(STORAGE_KEY);
+    var bestData = null;
     
-    // 2. Если v9 нет (первый запуск после обновления), ищем старые версии для переноса
+    // Если в новой версии нет данных, сканируем ВСЕ старые версии
     if (!raw) {
-      var keysToTry = ['meters_app_v8', 'meters_app_v7', 'meters_app_v6', 'meters_app_v5', 'meters_app_v1'];
+      var keysToTry = ['meters_app_v9', 'meters_app_v8', 'meters_app_v7', 'meters_app_v6', 'meters_app_v5', 'meters_app_v1'];
+      var maxMeters = -1;
+
       for (var i=0; i<keysToTry.length; i++) {
-        raw = localStorage.getItem(keysToTry[i]);
-        if (raw) break; 
+        var oldRaw = localStorage.getItem(keysToTry[i]);
+        if (oldRaw) {
+          try {
+            var parsed = JSON.parse(oldRaw);
+            var meterCount = parsed.meters ? parsed.meters.length : 0;
+            // Берем ту версию, где больше всего счетчиков (самая полная база)
+            if (meterCount > maxMeters) {
+              maxMeters = meterCount;
+              bestData = parsed;
+            }
+          } catch(e) {}
+        }
       }
+      raw = bestData ? JSON.stringify(bestData) : null;
     }
 
     if(raw){
-      var parsed = JSON.parse(raw);
+      var finalParsed = JSON.parse(raw);
+      
       // Если это старые данные (без квартир), мигрируем их
-      if (!parsed.apartments) {
-        parsed.apartments = [
-          { id: 'apt1', name: 'Вирби 18-62', area: parsed.area || 60.4 },
+      if (!finalParsed.apartments) {
+        finalParsed.apartments = [
+          { id: 'apt1', name: 'Вирби 18-62', area: finalParsed.area || 60.4 },
           { id: 'apt2', name: 'Силламяэ (Виру пст 15)', area: 48.0 }
         ];
-        parsed.currentAptId = 'apt1';
-        if (parsed.meters) {
-          parsed.meters.forEach(m => { if(!m.apartmentId) m.apartmentId = 'apt1'; });
+        finalParsed.currentAptId = 'apt1';
+        if (finalParsed.meters) {
+          finalParsed.meters.forEach(m => { if(!m.apartmentId) m.apartmentId = 'apt1'; });
         }
       }
-      state = parsed;
-      saveState(); // Сохраняем уже в новую версию v9
+      
+      state = finalParsed;
+      saveState(); // Навсегда фиксируем данные в финальном ключе
     }
   }catch(e){ console.error(e); }
 }
