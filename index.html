@@ -146,10 +146,6 @@ button:active{transform:scale(.98);opacity:.9}
     <input type="file" id="importFile" accept="application/json">
     <button class="btn-main" onclick="importData()">📤 Импортировать</button>
   </div>
-  <div class="card">
-    <h2>Опасная зона</h2>
-    <button class="btn-danger" onclick="clearAll()">🗑 Очистить все данные</button>
-  </div>
 </div>
 
 <div class="tabs">
@@ -214,9 +210,7 @@ function monthTitle(k){ var m = parseMonthKey(k); return MONTH_NAMES[m.month-1] 
 function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
 function fmt(n){ return (Number(n)||0).toFixed(2) + ' €'; }
 
-function getCurrentApt() {
-  return state.apartments.find(a => a.id === state.currentAptId) || state.apartments[0];
-}
+function getCurrentApt() { return state.apartments.find(a => a.id === state.currentAptId) || state.apartments[0]; }
 
 function switchApartment(id) {
   state.currentAptId = id;
@@ -274,14 +268,7 @@ function addMeter(){
     if(m) { m.name = name; m.type = type; m.unit = unit; m.start = start; }
     editingMeterId = null; cancelMeterEdit();
   } else {
-    state.meters.push({
-      id: uid(), 
-      apartmentId: state.currentAptId,
-      name: name, 
-      type: type, 
-      unit: unit, 
-      start: start
-    });
+    state.meters.push({ id: uid(), apartmentId: state.currentAptId, name: name, type: type, unit: unit, start: start });
     document.getElementById('mName').value = ''; document.getElementById('mStart').value = '';
   }
   saveState(); renderMeters(); renderMonth();
@@ -329,19 +316,7 @@ function renderMeters(){
   
   myMeters.forEach(function(m) {
     var typeText = m.type === 'water' ? 'Счётчик • Начало: ' + m.start + ' ' + m.unit : 'По площади (тариф за м²)';
-    box.innerHTML += 
-      '<div class="item">' +
-        '<div class="item-head">' +
-          '<div>' +
-            '<div class="item-name">' + escapeHtml(m.name) + '</div>' +
-            '<div class="item-meta">' + typeText + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="item-actions">' +
-          '<button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button>' +
-          '<button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button>' +
-        '</div>' +
-      '</div>';
+    box.innerHTML += '<div class="item"><div class="item-head"><div><div class="item-name">' + escapeHtml(m.name) + '</div><div class="item-meta">' + typeText + '</div></div></div><div class="item-actions"><button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button><button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button></div></div>';
   });
 }
 
@@ -374,14 +349,9 @@ function buildDetailHtml(meter, record, aptArea) {
   } else {
     var total = record.total !== undefined ? record.total : '';
     var tariff = record.tariff !== undefined ? record.tariff : '';
-    if (total !== '') {
-      return 'Цена всей квартиры: <span class="cost-text">' + fmt(total) + '</span> (вручную)';
-    } else if (tariff !== '') {
-      var calcTotal = Number(tariff) * aptArea;
-      return 'Цена всей квартиры (' + aptArea + ' м²): <span class="cost-text">' + fmt(calcTotal) + '</span>';
-    } else {
-      return 'Площадь квартиры: ' + aptArea + ' м²';
-    }
+    if (total !== '') return 'Цена всей квартиры: <span class="cost-text">' + fmt(total) + '</span> (вручную)';
+    else if (tariff !== '') return 'Цена всей квартиры (' + aptArea + ' м²): <span class="cost-text">' + fmt(Number(tariff) * aptArea) + '</span>';
+    else return 'Площадь квартиры: ' + aptArea + ' м²';
   }
 }
 
@@ -412,7 +382,6 @@ function renderMonth(){
       if (currentTemp !== '') {
         var tNow = parseFloat(currentTemp);
         var dTNow = 22 - tNow; 
-        
         var pastMonths = Object.keys(state.records).sort().reverse();
         var pastTariff = null;
         var pastTemp = null;
@@ -428,32 +397,13 @@ function renderMonth(){
             }
           }
         }
-
         if (pastTariff !== null && pastTemp !== null && (22 - pastTemp) > 0) {
-          var coeff = pastTariff / (22 - pastTemp); 
-          var forecast = dTNow * coeff;
+          var forecast = dTNow * (pastTariff / (22 - pastTemp)); 
           forecastText = forecast.toFixed(3);
         }
       }
 
-      html += 
-        '<div class="grid-3">' +
-          '<div class="field-box">' +
-            '<label>Тариф (€/м²)</label>' +
-            '<input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)">' +
-          '</div>' +
-          '<div class="field-box">' +
-            '<label>Сред. t° (°C)</label>' +
-            '<div class="input-with-btn">' +
-              '<input type="number" step="0.1" placeholder="0" value="' + currentTemp + '" oninput="handleInput(\'' + m.id + '\', \'temp\', this.value)">' +
-              '<button class="btn-weather" onclick="fetchWeather(\'' + m.id + '\')" title="Узнать погоду за прошлый месяц">🌡️</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="field-box">' +
-            '<label>Вероятн. расх.</label>' +
-            '<div class="forecast-box">' + forecastText + '</div>' +
-          '</div>' +
-        '</div>';
+      html += '<div class="grid-3"><div class="field-box"><label>Тариф (€/м²)</label><input type="number" step="0.0001" placeholder="0.0000" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div><div class="field-box"><label>Сред. t° (°C)</label><div class="input-with-btn"><input type="number" step="0.1" placeholder="0" value="' + currentTemp + '" oninput="handleInput(\'' + m.id + '\', \'temp\', this.value)"><button class="btn-weather" onclick="fetchWeather(\'' + m.id + '\')" title="Узнать погоду">🌡️</button></div></div><div class="field-box"><label>Вероятн. расх.</label><div class="forecast-box">' + forecastText + '</div></div></div>';
     }
     html += '</div>';
     box.innerHTML += html;
@@ -462,62 +412,39 @@ function renderMonth(){
 
 function fetchWeather(meterId) {
   var apt = getCurrentApt();
-  if (!apt.lat || !apt.lon) {
-    alert('Для этой квартиры не заданы координаты.');
-    return;
-  }
-
+  if (!apt.lat || !apt.lon) { alert('Нет координат'); return; }
   var m = parseMonthKey(currentMonth);
   var prevMonthDate = new Date(m.year, m.month - 2, 1);
   var year = prevMonthDate.getFullYear();
   var month = prevMonthDate.getMonth() + 1;
-  
   var lastDay = new Date(year, month, 0).getDate();
   var startDate = year + '-' + pad(month) + '-01';
   var endDate = year + '-' + pad(month) + '-' + pad(lastDay);
-
   var url = `https://archive-api.open-meteo.com/v1/archive?latitude=${apt.lat}&longitude=${apt.lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_mean&timezone=Europe%2FTallinn`;
 
   var btn = event.target;
   btn.textContent = '⏳';
   btn.disabled = true;
 
-  fetch(url)
-    .then(response => {
-      if (!response.ok) throw new Error('Ошибка сети');
-      return response.json();
-    })
-    .then(data => {
-      if (data.daily && data.daily.temperature_2m_mean) {
-        var temps = data.daily.temperature_2m_mean;
-        var sum = 0;
-        var count = 0;
-        for (var i=0; i<temps.length; i++) {
-          if (temps[i] !== null) {
-            sum += temps[i];
-            count++;
-          }
-        }
-        if (count === 0) throw new Error('Нет данных');
-        var avg = sum / count;
-        
-        if(!state.records[currentMonth]) state.records[currentMonth] = {};
-        if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', total:'', temp:''};
-        state.records[currentMonth][meterId].temp = avg.toFixed(1);
-        saveState();
-        renderMonth();
-      } else {
-        throw new Error('Неверный формат данных');
-      }
-    })
-    .catch(error => {
-      console.error(error);
-      alert('Не удалось загрузить погоду. Возможно, нет интернета или архив временно недоступен. Введите вручную.');
-    })
-    .finally(() => {
-      btn.textContent = '🌡️';
-      btn.disabled = false;
-    });
+  fetch(url).then(r => r.json()).then(data => {
+    if (data.daily && data.daily.temperature_2m_mean) {
+      var temps = data.daily.temperature_2m_mean;
+      var sum = 0, count = 0;
+      for (var i=0; i<temps.length; i++) { if (temps[i] !== null) { sum += temps[i]; count++; } }
+      if (count === 0) throw new Error('Нет данных');
+      var avg = sum / count;
+      if(!state.records[currentMonth]) state.records[currentMonth] = {};
+      if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', total:'', temp:''};
+      state.records[currentMonth][meterId].temp = avg.toFixed(1);
+      saveState();
+      renderMonth();
+    } else { throw new Error('Нет данных'); }
+  }).catch(err => {
+    alert('Не удалось загрузить погоду. Введите вручную.');
+  }).finally(() => {
+    btn.textContent = '🌡️';
+    btn.disabled = false;
+  });
 }
 
 function handleInput(meterId, field, val) {
@@ -526,16 +453,12 @@ function handleInput(meterId, field, val) {
   state.records[currentMonth][meterId][field] = val !== '' ? parseFloat(val) : '';
   if (field === 'total' && val !== '') state.records[currentMonth][meterId].tariff = '';
   else if (field === 'tariff' && val !== '') state.records[currentMonth][meterId].total = '';
-  
   saveState();
-  
-  if (field === 'temp' || field === 'tariff') {
-      renderMonth();
-  } else {
+  if (field === 'temp' || field === 'tariff') { renderMonth(); } 
+  else {
       var meter = state.meters.find(function(x){ return x.id === meterId; });
-      var apt = getCurrentApt();
       var detailEl = document.getElementById('detail-' + meterId);
-      if (detailEl && meter) detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], apt.area);
+      if (detailEl && meter) detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], getCurrentApt().area);
   }
 }
 
@@ -564,16 +487,15 @@ function renderHistory(){
     myMeters.forEach(function(m) {
       var data = rec[m.id];
       if (!data) return;
-      if (m.type === 'water') {
-        if (data.reading !== undefined && data.tariff !== undefined) monthTotal += Math.max(0, data.reading - getPreviousReading(m.id, key)) * data.tariff;
-      } else if (m.type === 'heating') {
+      if (m.type === 'water' && data.reading !== undefined && data.tariff !== undefined) monthTotal += Math.max(0, data.reading - getPreviousReading(m.id, key)) * data.tariff;
+      else if (m.type === 'heating') {
         if (data.total !== undefined && data.total !== '') monthTotal += data.total;
         else if (data.tariff !== undefined) monthTotal += data.tariff * apt.area;
       }
     });
-    box.innerHTML += '<div class="item" style="cursor:pointer" onclick="currentMonth=\'' + key + '\'; switchTab(\'month\');"><div class="item-head"><div><div class="item-name">' + monthTitle(key) + '</div><div class="item-meta">Общая сумма: <span style="color:var(--accent); font-weight:bold">' + fmt(monthTotal) + '</span></div></div><div style="color:var(--accent); font-weight:bold; font-size:1.2rem;">→</div></div></div>';
+    box.innerHTML += '<div class="item" style="cursor:pointer" onclick="currentMonth=\'' + key + '\'; switchTab(\'month\');"><div class="item-head"><div><div class="item-name">' + monthTitle(key) + '</div><div class="item-meta">Сумма: <span style="color:var(--accent); font-weight:bold">' + fmt(monthTotal) + '</span></div></div><div style="color:var(--accent); font-weight:bold;">→</div></div></div>';
   });
-  if(!hasAny) box.innerHTML = '<div class="empty">Данных для этой квартиры пока нет</div>';
+  if(!hasAny) box.innerHTML = '<div class="empty">Данных пока нет</div>';
 }
 
 function switchTab(name){
@@ -599,4 +521,17 @@ function shiftMonth(delta){
 function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
 function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
 function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
-function clearAll(){ if(confirm('Уда
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch) { if(ch==='&') return '&amp;'; if(ch==='<') return '&lt;'; if(ch==='>') return '&gt;'; if(ch==='"') return '&quot;'; if(ch==="'") return '&#39;'; return ch; }); }
+
+window.onload = function() {
+  loadState();
+  currentMonth = currentMonthKey();
+  toggleTypeFields('water');
+  renderApartmentSelectors();
+  renderMonth();
+  switchTab('month');
+};
+</script>
+</body>
+</html>
