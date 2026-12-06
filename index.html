@@ -529,8 +529,27 @@ function shiftMonth(delta){
 }
 
 function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
-function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
-function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
+function exportData(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'meters-' + todayISO() + '.json'; a.click();
+}
+function importData(){
+  var file = document.getElementById('importFile').files[0]; if(!file) return;
+  if(!confirm('Импорт заменит все данные. Продолжить?')) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var p = JSON.parse(e.target.result);
+      state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }];
+      state.currentAptId = p.currentAptId || 'apt1';
+      state.meters = p.meters || []; state.records = p.records || {};
+      saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory();
+      alert('Импорт успешен'); document.getElementById('importFile').value = '';
+    } catch(err) { alert('Ошибка файла'); }
+  };
+  reader.readAsText(file, 'utf-8');
+}
 
 window.onload = function() {
   loadState();
