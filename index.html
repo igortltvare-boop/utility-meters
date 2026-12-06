@@ -408,8 +408,6 @@ function renderMonth(){
       html += '<div class="field-row"><div class="field-box"><label>Текущее (' + m.unit + ')</label><input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)"></div><div class="field-box"><label>Тариф (€/ ' + m.unit + ')</label><input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div></div>';
     } 
     else if (m.type === 'heating') {
-      
-      // Расчет прогноза
       var forecastText = '—';
       if (currentTemp !== '') {
         var tNow = parseFloat(currentTemp);
@@ -462,7 +460,6 @@ function renderMonth(){
   });
 }
 
-// ФУНКЦИЯ ЗАГРУЗКИ ПОГОДЫ
 function fetchWeather(meterId) {
   var apt = getCurrentApt();
   if (!apt.lat || !apt.lon) {
@@ -470,9 +467,8 @@ function fetchWeather(meterId) {
     return;
   }
 
-  // Вычисляем прошлый месяц относительно открытого
   var m = parseMonthKey(currentMonth);
-  var prevMonthDate = new Date(m.year, m.month - 2, 1); // -2, так как месяц в JS с 0
+  var prevMonthDate = new Date(m.year, m.month - 2, 1);
   var year = prevMonthDate.getFullYear();
   var month = prevMonthDate.getMonth() + 1;
   
@@ -482,7 +478,6 @@ function fetchWeather(meterId) {
 
   var url = `https://archive-api.open-meteo.com/v1/archive?latitude=${apt.lat}&longitude=${apt.lon}&start_date=${startDate}&end_date=${endDate}&daily=temperature_2m_mean&timezone=Europe%2FTallinn`;
 
-  // Визуальный эффект загрузки
   var btn = event.target;
   btn.textContent = '⏳';
   btn.disabled = true;
@@ -506,7 +501,6 @@ function fetchWeather(meterId) {
         if (count === 0) throw new Error('Нет данных');
         var avg = sum / count;
         
-        // Записываем в поле и СОХРАНЯЕМ
         if(!state.records[currentMonth]) state.records[currentMonth] = {};
         if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', total:'', temp:''};
         state.records[currentMonth][meterId].temp = avg.toFixed(1);
@@ -535,7 +529,6 @@ function handleInput(meterId, field, val) {
   
   saveState();
   
-  // При изменении температуры или тарифа нужно пересчитать прогноз - перерисовываем
   if (field === 'temp' || field === 'tariff') {
       renderMonth();
   } else {
@@ -605,4 +598,5 @@ function shiftMonth(delta){
 
 function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
 function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
-function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target
+function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
+function clearAll(){ if(confirm('Уда
