@@ -37,7 +37,6 @@ button{
 }
 button:active{transform:scale(.98);opacity:.9}
 .btn-main{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;width:100%;margin-top:10px}
-.btn-danger{background:#5a1f1f;color:#ffb3b3;width:100%;margin-top:10px}
 .btn-small{padding:7px 10px;font-size:.85rem}
 .tabs{
   position:fixed;bottom:0;left:0;right:0;display:flex;
@@ -67,13 +66,11 @@ button:active{transform:scale(.98);opacity:.9}
 .cost-text { color: var(--green); font-weight: bold; font-size: 1rem; }
 .apt-selector { background: var(--card2); color: var(--accent); font-weight: bold; border-color: var(--accent); margin-bottom: 12px; padding: 14px; font-size: 1.1rem; }
 
-/* Стили для трех колонок в отоплении */
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
 .grid-3 .field-box label { font-size: 0.7rem; text-align: center; }
 .grid-3 .field-box input { text-align: center; padding: 8px 4px; font-size: 0.95rem;}
 .forecast-box { background: rgba(76, 201, 240, 0.1); border: 1px dashed var(--accent); border-radius: 8px; text-align: center; padding: 9px 4px; font-weight: bold; font-size: 0.95rem; color: var(--accent); display: flex; align-items: center; justify-content: center; height: 42px;}
 
-/* Кнопка погоды */
 .input-with-btn { display: flex; gap: 4px; }
 .input-with-btn input { flex: 1; }
 .btn-weather { padding: 0 10px; background: var(--card2); border: 2px solid var(--border); font-size: 1.2rem; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;}
@@ -106,6 +103,7 @@ button:active{transform:scale(.98);opacity:.9}
     <input id="aptNameInput" type="text" placeholder="Например: Вирби 18-62" oninput="saveAptName(this.value)">
     <label style="margin-top:12px">Общая площадь (м²)</label>
     <input id="areaInput" type="number" step="0.01" placeholder="60.4" oninput="saveArea(this.value)">
+    <button class="btn-small" style="width:100%; margin-top:12px; border:1px solid var(--accent); color:var(--accent)" onclick="applyDefaultCoords()">📍 Восстановить координаты городов</button>
   </div>
   <div class="card" id="meterFormCard">
     <h2 id="meterFormTitle">Добавить статью расходов</h2>
@@ -196,9 +194,21 @@ function loadState(){
         }
       }
       state = parsed;
+      
+      var needsCoords = false;
+      if (!state.apartments[0].lat) { state.apartments[0].lat = 59.437; state.apartments[0].lon = 24.7536; needsCoords = true; }
+      if (!state.apartments[1].lat) { state.apartments[1].lat = 59.396; state.apartments[1].lon = 27.765; needsCoords = true; }
+      
       saveState();
     }
   }catch(e){ console.error(e); }
+}
+
+function applyDefaultCoords() {
+  if(state.apartments[0]) { state.apartments[0].lat = 59.437; state.apartments[0].lon = 24.7536; }
+  if(state.apartments[1]) { state.apartments[1].lat = 59.396; state.apartments[1].lon = 27.765; }
+  saveState();
+  alert('Координаты для Таллинна и Силламяэ восстановлены! Кнопка градусника теперь работает.');
 }
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
@@ -225,7 +235,7 @@ function renderApartmentSelectors() {
   var sel2 = document.getElementById('aptSelectorSettings');
   var html = '';
   state.apartments.forEach(a => {
-    html += `<option value="${a.id}" ${a.id === state.currentAptId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`;
+    html += `<option value="${a.id}" ${a.id === state.currentAptId ? 'selected' : ''}>${a.name}</option>`;
   });
   sel1.innerHTML = html;
   sel2.innerHTML = html;
@@ -316,7 +326,7 @@ function renderMeters(){
   
   myMeters.forEach(function(m) {
     var typeText = m.type === 'water' ? 'Счётчик • Начало: ' + m.start + ' ' + m.unit : 'По площади (тариф за м²)';
-    box.innerHTML += '<div class="item"><div class="item-head"><div><div class="item-name">' + escapeHtml(m.name) + '</div><div class="item-meta">' + typeText + '</div></div></div><div class="item-actions"><button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button><button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button></div></div>';
+    box.innerHTML += '<div class="item"><div class="item-head"><div><div class="item-name">' + m.name + '</div><div class="item-meta">' + typeText + '</div></div></div><div class="item-actions"><button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button><button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button></div></div>';
   });
 }
 
@@ -372,7 +382,7 @@ function renderMonth(){
     var currentTemp = record.temp !== undefined ? record.temp : '';
     
     var detailsHtml = '<div class="item-meta" id="detail-' + m.id + '">' + buildDetailHtml(m, record, apt.area) + '</div>';
-    var html = '<div class="card" style="margin-bottom:10px;"><div class="item-name" style="color:var(--accent);">' + escapeHtml(m.name) + '</div>' + detailsHtml;
+    var html = '<div class="card" style="margin-bottom:10px;"><div class="item-name" style="color:var(--accent);">' + m.name + '</div>' + detailsHtml;
 
     if (m.type === 'water') {
       html += '<div class="field-row"><div class="field-box"><label>Текущее (' + m.unit + ')</label><input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)"></div><div class="field-box"><label>Тариф (€/ ' + m.unit + ')</label><input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div></div>';
@@ -412,7 +422,7 @@ function renderMonth(){
 
 function fetchWeather(meterId) {
   var apt = getCurrentApt();
-  if (!apt.lat || !apt.lon) { alert('Нет координат'); return; }
+  if (!apt.lat || !apt.lon) { alert('Нет координат. Нажмите "📍 Восстановить координаты" на вкладке Настройки.'); return; }
   var m = parseMonthKey(currentMonth);
   var prevMonthDate = new Date(m.year, m.month - 2, 1);
   var year = prevMonthDate.getFullYear();
@@ -521,8 +531,6 @@ function shiftMonth(delta){
 function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
 function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
 function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
-
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch) { if(ch==='&') return '&amp;'; if(ch==='<') return '&lt;'; if(ch==='>') return '&gt;'; if(ch==='"') return '&quot;'; if(ch==="'") return '&#39;'; return ch; }); }
 
 window.onload = function() {
   loadState();
