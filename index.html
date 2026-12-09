@@ -104,8 +104,6 @@ button:active{transform:scale(.98);opacity:.9}
     <div id="meterFields">
       <label>Единица измерения</label>
       <input id="mUnit" placeholder="м³ или кВт·ч" value="м³">
-      <label>Начальное показание счётчика</label>
-      <input id="mStart" type="number" step="0.01" min="0" placeholder="100">
     </div>
     <button class="btn-main" id="saveMeterBtn" onclick="addMeter()">Сохранить</button>
     <button class="btn-small" id="cancelMeterBtn" style="display:none;width:100%;margin-top:8px" onclick="cancelMeterEdit()">Отмена</button>
@@ -249,17 +247,16 @@ function addMeter(){
   var name = document.getElementById('mName').value.trim();
   var type = document.getElementById('mType').value;
   var unit = document.getElementById('mUnit').value.trim() || 'м³';
-  var start = parseFloat(document.getElementById('mStart').value) || 0;
 
   if(!name) return alert('Введите название');
 
   if(editingMeterId){
     var m = state.meters.find(function(x){ return x.id === editingMeterId; });
-    if(m) { m.name = name; m.type = type; m.unit = unit; m.start = start; }
+    if(m) { m.name = name; m.type = type; m.unit = unit; }
     editingMeterId = null; cancelMeterEdit();
   } else {
-    state.meters.push({ id: uid(), apartmentId: state.currentAptId, name: name, type: type, unit: unit, start: start });
-    document.getElementById('mName').value = ''; document.getElementById('mStart').value = '';
+    state.meters.push({ id: uid(), apartmentId: state.currentAptId, name: name, type: type, unit: unit });
+    document.getElementById('mName').value = '';
   }
   saveState(); renderMeters(); renderMonth();
 }
@@ -271,7 +268,6 @@ function editMeter(id){
   document.getElementById('mName').value = m.name;
   document.getElementById('mType').value = m.type;
   document.getElementById('mUnit').value = m.unit;
-  document.getElementById('mStart').value = m.start;
   toggleTypeFields(m.type);
   document.getElementById('meterFormTitle').textContent = 'Редактирование';
   document.getElementById('saveMeterBtn').textContent = 'Обновить';
@@ -283,7 +279,6 @@ function cancelMeterEdit(){
   editingMeterId = null;
   document.getElementById('mName').value = ''; 
   document.getElementById('mUnit').value = 'м³'; 
-  document.getElementById('mStart').value = '';
   document.getElementById('meterFormTitle').textContent = 'Добавить статью расходов';
   document.getElementById('saveMeterBtn').textContent = 'Сохранить';
   document.getElementById('cancelMeterBtn').style.display = 'none';
@@ -306,42 +301,27 @@ function renderMeters(){
   
   myMeters.forEach(function(m) {
     var typeText = m.type === 'water' ? 'Счётчик (вода)' : (m.type === 'electricity' ? 'Счётчик (электро)' : 'По площади (тариф за м²)');
-    box.innerHTML += '<div class="item"><div class="item-head"><div><div class="item-name">' + m.name + '</div><div class="item-meta">' + typeText + (m.type !== 'heating' ? ' • Начало: ' + m.start + ' ' + m.unit : '') + '</div></div></div><div class="item-actions"><button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button><button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button></div></div>';
+    box.innerHTML += '<div class="item"><div class="item-head"><div><div class="item-name">' + m.name + '</div><div class="item-meta">' + typeText + '</div></div></div><div class="item-actions"><button class="btn-small" onclick="editMeter(\'' + m.id + '\')">Редактировать</button><button class="btn-small" onclick="deleteMeter(\'' + m.id + '\')">Удалить</button></div></div>';
   });
 }
 
-function getPreviousReading(meterId, currentMonthKeyStr) {
-  var months = Object.keys(state.records).sort().reverse();
-  for (var i=0; i<months.length; i++) {
-    var m = months[i];
-    if (m < currentMonthKeyStr && state.records[m][meterId] && state.records[m][meterId].reading !== undefined) {
-      return Number(state.records[m][meterId].reading);
-    }
-  }
-  var meter = state.meters.find(function(x){ return x.id === meterId; });
-  return meter ? Number(meter.start) : 0;
-}
-
-// Функция расчета светофора
 function getTrafficLight(meterId, currentCons) {
   var pastMonths = Object.keys(state.records).sort().reverse();
   var consumptions = [];
   
-  // Собираем расходы за прошлые месяцы (максимум 3)
   for (var i=0; i<pastMonths.length; i++) {
     var mKey = pastMonths[i];
     if (mKey < currentMonth) {
       var rec = state.records[mKey][meterId];
       if (rec && rec.reading !== undefined && rec.reading !== '') {
-        var prev = getPreviousReading(meterId, mKey);
-        var cons = Math.max(0, rec.reading - prev);
-        if (cons > 0) consumptions.push(cons);
+        // Если в прошлом месяце мы уже вводили просто число (расход), берем его напрямую
+        consumptions.push(Number(rec.reading));
       }
       if (consumptions.length >= 3) break;
     }
   }
 
-  if (consumptions.length === 0) return null; // Нет данных для сравнения
+  if (consumptions.length === 0) return null;
 
   var sum = 0;
   consumptions.forEach(c => sum += c);
@@ -354,14 +334,12 @@ function getTrafficLight(meterId, currentCons) {
 
 function buildDetailHtml(meter, record, aptArea) {
   if (meter.type === 'water' || meter.type === 'electricity') {
-    var prevVal = getPreviousReading(meter.id, currentMonth);
     var cons = 0;
     var costHtml = '';
     var lightHtml = '';
     
     if (record.reading !== undefined && record.reading !== '') {
-      cons = Number(record.reading) - prevVal;
-      if (cons < 0) cons = 0;
+      cons = Number(record.reading);
 
       var light = getTrafficLight(meter.id, cons);
       if (light) {
@@ -373,7 +351,7 @@ function buildDetailHtml(meter, record, aptArea) {
         costHtml = ' | Стоимость: <span class="cost-text">' + fmt(cost) + '</span>';
       }
     }
-    return 'Расход: <span class="highlight-text">' + cons.toFixed(2) + ' ' + meter.unit + '</span>' + costHtml + lightHtml;
+    return 'Потрачено: <span class="highlight-text">' + cons.toFixed(2) + ' ' + meter.unit + '</span>' + costHtml + lightHtml;
   } else {
     var total = record.total !== undefined ? record.total : '';
     var tariff = record.tariff !== undefined ? record.tariff : '';
@@ -403,7 +381,7 @@ function renderMonth(){
     var html = '<div class="card" style="margin-bottom:10px;"><div class="item-name" style="color:var(--accent);">' + m.name + '</div>' + detailsHtml;
 
     if (m.type === 'water' || m.type === 'electricity') {
-      html += '<div class="field-row"><div class="field-box"><label>Текущее (' + m.unit + ')</label><input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)"></div><div class="field-box"><label>Тариф (€/ ' + m.unit + ')</label><input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div></div>';
+      html += '<div class="field-row"><div class="field-box"><label>Потрачено (' + m.unit + ')</label><input type="number" step="0.01" placeholder="0.00" value="' + currentVal + '" oninput="handleInput(\'' + m.id + '\', \'reading\', this.value)"></div><div class="field-box"><label>Тариф (€/ ' + m.unit + ')</label><input type="number" step="0.0001" placeholder="0.00" value="' + currentTariff + '" oninput="handleInput(\'' + m.id + '\', \'tariff\', this.value)"></div></div>';
     } 
     else if (m.type === 'heating') {
       var forecastText = '—';
@@ -519,7 +497,7 @@ function renderHistory(){
       var data = rec[m.id];
       if (!data) return;
       if (m.type === 'water' || m.type === 'electricity') {
-        if (data.reading !== undefined && data.tariff !== undefined) monthTotal += Math.max(0, data.reading - getPreviousReading(m.id, key)) * data.tariff;
+        if (data.reading !== undefined && data.tariff !== undefined) monthTotal += data.reading * data.tariff;
       } else if (m.type === 'heating') {
         if (data.total !== undefined && data.total !== '') monthTotal += data.total;
         else if (data.tariff !== undefined) monthTotal += data.tariff * apt.area;
@@ -551,8 +529,30 @@ function shiftMonth(delta){
 }
 
 function goCurrentMonth(){ if(editingMeterId) cancelMeterEdit(); currentMonth = currentMonthKey(); renderMonth(); }
-function exportData(){ var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meters-' + todayISO() + '.json'; a.click(); }
-function importData(){ var file = document.getElementById('importFile').files[0]; if(!file) return; if(!confirm('Импорт заменит все данные. Продолжить?')) return; var reader = new FileReader(); reader.onload = function(e) { try { var p = JSON.parse(e.target.result); state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; state.currentAptId = p.currentAptId || 'apt1'; state.meters = p.meters || []; state.records = p.records || {}; saveState(); renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); alert('Импорт успешен'); document.getElementById('importFile').value = ''; } catch(err) { alert('Ошибка файла'); } }; reader.readAsText(file, 'utf-8'); }
+function exportData(){ 
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); 
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); 
+  a.download = 'meters-' + todayISO() + '.json'; a.click(); 
+}
+function importData(){ 
+  var file = document.getElementById('importFile').files[0]; if(!file) return; 
+  if(!confirm('Импорт заменит все данные. Продолжить?')) return; 
+  var reader = new FileReader(); 
+  reader.onload = function(e) { 
+    try { 
+      var p = JSON.parse(e.target.result); 
+      state.apartments = p.apartments || [{ id: 'apt1', name: 'Вирби 18', area: 60.4, lat: 59.437, lon: 24.7536 }, { id: 'apt2', name: 'Силламяэ', area: 48.0, lat: 59.396, lon: 27.765 }]; 
+      state.currentAptId = p.currentAptId || 'apt1'; 
+      state.meters = p.meters || []; 
+      state.records = p.records || {}; 
+      saveState(); 
+      renderApartmentSelectors(); renderMeters(); renderMonth(); renderHistory(); 
+      alert('Импорт успешен'); 
+      document.getElementById('importFile').value = ''; 
+    } catch(err) { alert('Ошибка файла'); } 
+  }; 
+  reader.readAsText(file, 'utf-8'); 
+}
 
 window.onload = function() {
   loadState();
