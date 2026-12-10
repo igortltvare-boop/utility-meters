@@ -508,17 +508,23 @@ function fetchWeather(meterId) {
 function handleInput(meterId, field, val) {
   if(!state.records[currentMonth]) state.records[currentMonth] = {};
   if(!state.records[currentMonth][meterId]) state.records[currentMonth][meterId] = {reading:'', tariff:'', total:'', temp:''};
+  
   state.records[currentMonth][meterId][field] = val !== '' ? parseFloat(val) : '';
+  
   if (field === 'total' && val !== '') state.records[currentMonth][meterId].tariff = '';
   else if (field === 'tariff' && val !== '') state.records[currentMonth][meterId].total = '';
+  
   saveState();
-  if (field === 'temp' || field === 'tariff') { renderMonth(); } 
-  else {
-      var meter = state.meters.find(function(x){ return x.id === meterId; });
-      var detailEl = document.getElementById('detail-' + meterId);
-      if (detailEl && meter) detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], getCurrentApt().area);
+  
+  // Обновляем текст, но только если это не поле "Текущее" или "Тариф" (чтобы не сбивать ввод)
+  if (field !== 'reading' && field !== 'tariff') {
+    var meter = state.meters.find(function(x){ return x.id === meterId; });
+    var detailEl = document.getElementById('detail-' + meterId);
+    if (detailEl && meter) {
+      detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], getCurrentApt().area);
+    }
   }
-  }
+}
 
 function renderHistory(){
   var box = document.getElementById('historyList');
