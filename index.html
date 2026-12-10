@@ -518,7 +518,7 @@ function handleInput(meterId, field, val) {
       var detailEl = document.getElementById('detail-' + meterId);
       if (detailEl && meter) detailEl.innerHTML = buildDetailHtml(meter, state.records[currentMonth][meterId], getCurrentApt().area);
   }
-}
+  }
 
 function renderHistory(){
   var box = document.getElementById('historyList');
